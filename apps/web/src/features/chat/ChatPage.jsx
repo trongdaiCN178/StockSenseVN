@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/index.js';
 import { navigate } from '../../app/navigation.js';
-import { Disclaimer } from '../../app/icons.jsx';
+import { Disclaimer, Icon } from '../../app/icons.jsx';
+import { contextFromSearch } from './context.js';
 
 const suggestions = ['Giá FPT hôm nay?', 'Dự báo T+5 của VCB', 'Tin mới về HPG', 'VN-Index hôm nay thế nào?', 'Danh mục của tôi', 'R:R là gì?'];
 const time = new Intl.DateTimeFormat('vi-VN', { timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
@@ -15,6 +16,7 @@ export function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [contextSymbol, setContextSymbol] = useState(() => contextFromSearch(window.location.search));
   const endRef = useRef(null);
 
   async function refreshSessions(preferredId = '') {
@@ -37,6 +39,18 @@ export function ChatPage() {
     return () => { current = false; };
   }, [selectedId]);
 
+  // "Mở Chat hỏi đáp" pressed while already here keeps the pathname, so the page is not remounted.
+  useEffect(() => {
+    const follow = () => setContextSymbol(contextFromSearch(window.location.search));
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, []);
+
+  function dropContext() {
+    window.history.replaceState({}, '', '/chat');
+    setContextSymbol(null);
+  }
+
   useEffect(() => { endRef.current?.scrollIntoView?.({ block: 'end' }); }, [messages]);
 
   async function createSession() {
@@ -56,7 +70,7 @@ export function ChatPage() {
     setBusy(true); setError('');
     try {
       const sessionId = selectedId || (await api.chat.createSession()).session.id;
-      await api.chat.sendMessage(sessionId, question);
+      await api.chat.sendMessage(sessionId, question, contextSymbol);
       setDraft('');
       const [history] = await Promise.all([api.chat.messages(sessionId), refreshSessions(sessionId)]);
       setMessages(history.items);
@@ -80,7 +94,7 @@ export function ChatPage() {
       <aside className="card chat-sessions"><div className="card-h"><div><h2>Phiên chat</h2><p className="small muted">Riêng tư theo tài khoản</p></div><button className="btn sm pri" type="button" onClick={createSession} disabled={busy}>Mới</button></div>
         {sessions.length ? <div className="chat-session-list">{sessions.map((session) => <div className={`chat-session ${session.id === selectedId ? 'selected' : ''}`} key={session.id}>
           <button type="button" className="chat-session-select" onClick={() => { setSelectedId(session.id); setError(''); }}><b>{session.title}</b><small>{new Date(session.updated_at).toLocaleDateString('vi-VN')} · {session.message_count} tin nhắn</small></button>
-          <button type="button" className="text-button chat-session-delete" aria-label={`Xóa phiên ${session.title}`} disabled={busy} onClick={() => removeSession(session.id)}>×</button>
+          <button type="button" className="chat-session-delete" aria-label={`Xóa phiên ${session.title}`} title="Xóa phiên" disabled={busy} onClick={() => removeSession(session.id)}><Icon name="close" /></button>
         </div>)}</div> : <p className="empty-row">Chưa có phiên chat. Gửi câu hỏi đầu tiên để tạo phiên.</p>}
       </aside>
       <section className="card chat-conversation" aria-label="Nội dung hội thoại">
@@ -96,6 +110,8 @@ export function ChatPage() {
           </div>}
           <div ref={endRef} />
         </div>
+        {contextSymbol && <p className="chat-context small"><span className="chip info">Đang hỏi về {contextSymbol}</span>
+          <button type="button" className="text-button" aria-label="Bỏ ngữ cảnh mã" onClick={dropContext}>Bỏ</button></p>}
         <form className="chat-composer" onSubmit={send}><label className="sr-only" htmlFor="chat-message">Nội dung câu hỏi</label><textarea id="chat-message" maxLength={8000} rows={3} value={draft} onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e); } }} placeholder="Nhập câu hỏi, ví dụ: Giá FPT hôm nay? (Enter để gửi, Shift+Enter xuống dòng)" disabled={busy} />
           <div className="chat-composer-footer"><small>{draft.length}/8000</small><button className="btn pri" type="submit" disabled={!draft.trim() || busy}>{busy ? 'Đang trả lời…' : 'Gửi câu hỏi'}</button></div>

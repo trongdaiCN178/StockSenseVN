@@ -17,14 +17,16 @@ button:disabled {
 
 .chat-layout { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 16px; min-height: 620px; }
 .chat-sessions, .chat-conversation { min-width: 0; }
-.chat-session-list { display: grid; gap: 6px; }
+.chat-session-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .chat-session { display: flex; align-items: center; gap: 4px; border: 1px solid transparent; border-radius: var(--r-sm); }
 .chat-session.selected { background: var(--surface-2); border-color: var(--line); }
 .chat-session-select { flex: 1; min-width: 0; text-align: left; padding: 10px; border: 0; color: inherit; background: transparent; cursor: pointer; }
 .chat-session-select b, .chat-session-select small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-session-select b { font-size: 13px; }
 .chat-session-select small { margin-top: 4px; color: var(--muted); font-size: 11px; }
-.chat-session-delete { padding: 6px 10px; font-size: 20px; }
+.chat-session-delete { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-right: 4px; padding: 0; border: 0; border-radius: var(--r-sm); color: var(--muted); background: transparent; cursor: pointer; }
+.chat-session-delete .ic { width: 18px; height: 18px; }
+.chat-session-delete:hover:not(:disabled), .chat-session-delete:focus-visible { color: var(--down); background: var(--down-soft); }
 .chat-conversation { display: flex; flex-direction: column; }
 .chat-messages { flex: 1; min-height: 300px; max-height: 58vh; overflow-y: auto; padding: 12px 4px; }
 .chat-empty { min-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
@@ -43,6 +45,7 @@ button:disabled {
 .chat-citations a, .chat-citations .text-button { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; font-size: 12px; padding: 0; }
 .chat-composer { border-top: 1px solid var(--line); padding-top: 12px; }
 .chat-composer textarea { width: 100%; resize: vertical; min-height: 74px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; }
+.chat-context { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .chat-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
 .chat-composer-footer small { color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -121,6 +124,32 @@ label.field > span:first-child { font-size: 12px; font-weight: 600; color: var(-
 .market-tile:last-child { border-right: 0; }
 .market-value { font-size: 20px; }
 .breadth-tile .market-value { font-size: 13px; margin-top: 7px; }
+
+/* Overview: forecast-level share per horizon. One ordinal hue, low → high (validated: dataviz validate_palette --ordinal);
+   on dark the lightest step is the strongest. */
+:root { --lv-low: #B3A3F0; --lv-normal: #8569E3; --lv-high: #5434B8; --lv-none: #D9D5CC; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --lv-low: #5434B8; --lv-normal: #8569E3; --lv-high: #B3A3F0; --lv-none: #3A3A37; } }
+:root[data-theme="dark"] { --lv-low: #5434B8; --lv-normal: #8569E3; --lv-high: #B3A3F0; --lv-none: #3A3A37; }
+.strip:has(.lv-cell) { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.55fr); }
+.lv-share { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.lv-donut { margin: 0; flex: none; }
+.lv-donut svg { display: block; overflow: visible; }
+.lv-track { stroke: var(--surface-2, #eee); }
+.lv-seg { transition: opacity .15s; cursor: default; }
+.lv-donut svg:hover .lv-seg { opacity: .45; }
+.lv-donut svg:hover .lv-seg:hover { opacity: 1; }
+.lv-low { stroke: var(--lv-low); background: var(--lv-low); }
+.lv-normal { stroke: var(--lv-normal); background: var(--lv-normal); }
+.lv-high { stroke: var(--lv-high); background: var(--lv-high); }
+.lv-none { stroke: var(--lv-none); background: var(--lv-none); }
+.lv-center { font-size: 11px; font-weight: 600; fill: var(--ink, currentColor); }
+.lv-legend { border-collapse: collapse; font-size: 12px; flex: 1 1 100px; }
+.lv-legend th, .lv-legend td { padding: 1px 4px; border: 0; background: none; text-align: right; font-weight: 500; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.lv-legend th { font-family: var(--f-ui, inherit); }
+.lv-legend thead th { color: var(--muted); font-size: 11px; }
+.lv-legend tbody th { text-align: left; color: var(--ink-2, inherit); }
+.lv-sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+@media (max-width: 1100px) { .strip:has(.lv-cell) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .overview-toolbar { align-items: flex-start; }
 .overview-toolbar h2 { margin-bottom: 4px; }
 .overview-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -376,6 +405,8 @@ a.brand { text-decoration: none; color: inherit; }
 
 /* Symbol detail: quote panel · candlestick chart · forecast column. */
 .quote-layout { display: grid; grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(240px, 300px); gap: 16px; align-items: start; }
+/* Symbols outside the model: no forecast column, the chart takes its width. */
+.quote-layout.no-forecast { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); }
 .quote-stats { display: grid; gap: 12px; }
 .quote-stats .kv { padding-top: 10px; border-top: 1px solid var(--line); }
 .quote-stats .limits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
@@ -384,6 +415,10 @@ a.brand { text-decoration: none; color: inherit; }
 .quote-forecast .fc { margin: 0; }
 .candle-chart { display: grid; gap: 6px; }
 .candle-toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.candle-session { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--muted); }
+.live-badge { color: var(--up); font-weight: 600; animation: live-pulse 2s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .live-badge { animation: none; } }
 .candle-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 .candle-legend b { color: var(--ink); font-weight: 600; }
 .candle-main { height: 420px; }
@@ -395,7 +430,7 @@ a.brand { text-decoration: none; color: inherit; }
   .quote-forecast .card-h, .quote-forecast .note, .quote-forecast .disc, .quote-forecast > .small { grid-column: 1 / -1; }
 }
 @media (max-width: 900px) {
-  .quote-layout, .quote-forecast { grid-template-columns: minmax(0, 1fr); }
+  .quote-layout, .quote-layout.no-forecast, .quote-forecast { grid-template-columns: minmax(0, 1fr); }
   .quote-stats { order: 2; }
   .candle-main { height: 320px; }
 }
@@ -445,13 +480,20 @@ a.brand { text-decoration: none; color: inherit; }
 .index-ref { stroke: var(--ref); stroke-dasharray: 4 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .index-line { fill: none; stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .index-breadth { display: flex; gap: 12px; font-weight: 600; }
-.board-scroll { overflow: auto; max-height: calc(100vh - 320px); min-height: 360px; margin: 0 -16px; border-top: 1px solid var(--line); }
-.eboard { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; white-space: nowrap; }
-.eboard th, .eboard td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: right; }
-.eboard thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-2); color: var(--muted); font-weight: 600; text-align: center; }
-.eboard thead tr:nth-child(2) th { top: 25px; }
+.board-scroll { overflow: auto; margin: 0 -16px; border-top: 1px solid var(--line); container-type: inline-size; }
+/* A table wider than its box is zoomed down by useFitWidth (PriceBoardPage), so every column fits without sideways scrolling. */
+.eboard { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; line-height: 1.35; white-space: nowrap; }
+.eboard th, .eboard td { padding: .33em .25em; border-bottom: 1px solid var(--line); text-align: right; }
+.eboard thead { position: sticky; top: 0; z-index: 2; }
+.eboard thead th { background: var(--surface-2); color: var(--muted); font-size: inherit; letter-spacing: 0; font-weight: 600; text-align: center; }
+.eboard .chip { font-size: inherit; padding: 0 .35em; }
 .eboard .bd-sym { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; font-weight: 700; }
-.eboard thead .bd-sym { z-index: 3; background: var(--surface-2); }
+.eboard thead .bd-sym { background: var(--surface-2); }
+/* Too narrow for the full board: keep symbol, matched trade and total volume. */
+@container (max-width: 980px) {
+  .eboard { font-size: 12px; }
+  .eboard tr > :not(.bd-sym, .bd-match, .bd-total, .bd-empty) { display: none; }
+}
 .eboard .bd-ref, .eboard .bd-match { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .eboard .bd-strong { font-weight: 700; }
 .eboard .bd-tracked { margin-left: 3px; color: var(--muted); }
@@ -461,7 +503,21 @@ a.brand { text-decoration: none; color: inherit; }
 .eboard td.flash { animation: board-flash 1.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .eboard td.flash { animation: none; } }
 @media (max-width: 720px) {
-  .board-scroll { max-height: none; } .eboard thead th { position: static; }
   .index-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .index-card { padding: 8px; } .index-chart { height: 36px; }
   .index-head { font-size: 12px; } .index-breadth { gap: 8px; }
 }
+/* Desktop: the page fills the window and only the symbol list scrolls (short windows fall back to page scroll). */
+@media (min-width: 761px) {
+  :is(.main, .fx-center):has(> .board-page) { height: 100vh; height: 100dvh; }
+  .board-page { flex: 1; min-height: 0; overflow-y: auto; max-width: none; padding: 10px 24px; gap: 8px; }
+  .board-page > * { flex-shrink: 0; }
+  .board-page > .board-card { flex: 1 0 300px; display: flex; flex-direction: column; min-height: 0; padding-block: 10px; }
+  .board-card .card-h { margin-bottom: 8px; }
+  .board-card .board-scroll { flex: 1; min-height: 0; }
+  .board-card .fx-cards { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
+  .board-card .board-legend { margin-top: 8px; }
+  .board-page .index-strip { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 0; }
+  .board-page .index-card { gap: 1px; padding: 6px 10px; }
+  .board-page .index-chart { height: 28px; }
+}
+@media (min-width: 761px) and (max-height: 800px) { .board-page .index-chart { display: none; } }

@@ -20,7 +20,7 @@ import { CLOSE_REASON_LABELS, createPlansRepository, validatePlan, validatePlanC
 import { createJournalRepository, validateJournalUpdate, validateManualJournal } from './journal/repository.js';
 import { createInvestmentProfileRepository, validateInvestmentProfile } from './profile/repository.js';
 import { createAccountRepository } from './profile/account-repository.js';
-import { createChatRepository, validateChatSession } from './chat/repository.js';
+import { createChatRepository, validateChatMessage, validateChatSession } from './chat/repository.js';
 import { createChatAssistant } from './chat/assistant.js';
 import { createNotificationPreferencesRepository, createNotificationChannelsRepository, validateNotificationPreferences, hashVerificationCode } from './notifications/repository.js';
 import { emailProviderConfigured, telegramProviderConfigured, sendVerificationEmail, sendPasswordResetEmail, sendRegistrationVerificationEmail, sendAccountAlreadyExistsEmail, sendTestEmail, sendTelegramMessage } from './notifications/providers.js';
@@ -28,8 +28,12 @@ import { ApiError } from './errors.js';
 import { createFixtureMarketRepository, createPostgresMarketRepository, PRICE_RANGES } from './market/repository.js';
 import { parseRange } from './market/nlp-news.js';
 import { createNewsHub, startNewsListener } from './market/news-hub.js';
-import { startLiveBoard } from './market/live-board.js';
+import { externalSymbolDetail, startLiveBoard } from './market/live-board.js';
+import { createDnseChart, INTRADAY_RESOLUTIONS, SYMBOL_PATTERN } from './market/dnse-chart.js';
+import { createTtlCache } from './market/ttl-cache.js';
 import { startPriceCatchup } from './market/price-catchup.js';
+import { applyForecastState, bandCutoff, bandSnapshot, planContext, priceBands } from './market/session-band.js';
+import { habitStats, HABIT_MIN_PLANS, vnDate } from '@stocksense/core/settlement';
 import { createPdfReport, formatReportValue } from './reports/pdf.js';
 
 if (process.env.NODE_ENV === 'production') {
@@ -52,10 +56,31 @@ const market = databaseEnabled ? createPostgresMarketRepository(pool) : createFi
 // demo prices, which have no real previous session to anchor quotes to.
 const liveBoardInterval = Number(process.env.LIVE_BOARD_INTERVAL_MS ?? 3000);
 const liveBoard = liveBoardInterval > 0 ? startLiveBoard({ intervalMs: liveBoardInterval, logger: app.log }) : null;
+// The end-of-day board (several LATERAL joins) and the status are read by every page at once (shell, overview,
+// summary, price board): keep them a few seconds. The SSI overlay below still runs on every call.
+if (databaseEnabled) {
+  const marketCache = createTtlCache({ maxEntries: 4 });
+  for (const [name, ttl] of [['board', 10_000], ['status', 30_000]]) {
+    const load = market[name].bind(market);
+    market[name] = () => marketCache.get(name, load, ttl);
+  }
+}
 if (liveBoard && databaseEnabled) {
-  const eodBoard = market.board.bind(market);
+  const eodBoard = market.board;
   market.board = async () => liveBoard.merge(await eodBoard());
 }
+// DNSE candles: intraday chart of any symbol, and daily bars of listed stocks the database does not track.
+// DNSE_CHART_ENABLED=false turns both off (symbol pages then only cover database symbols, as before).
+const dnseChart = process.env.DNSE_CHART_ENABLED === 'false' ? null : createDnseChart();
+const externalQuote = (symbol) => (dnseChart && SYMBOL_PATTERN.test(symbol) ? liveBoard?.quote(symbol) ?? null : null);
+// NV1 / NV2 (plan.md round 4): forecast bands next to the live price, session pulse, settlement calendar, plan vs band.
+// NV_SESSION_BAND=off turns the new endpoints off and plans are saved without a band snapshot (behaviour before 2026-11-25).
+const NV_SESSION_BAND = process.env.NV_SESSION_BAND !== 'off';
+const settlementDaysEnv = Number(process.env.SETTLEMENT_DAYS ?? 2);
+const SETTLEMENT_DAYS = Number.isInteger(settlementDaysEnv) && settlementDaysEnv >= 1 && settlementDaysEnv <= 5 ? settlementDaysEnv : 2;
+// BR-M15-05: symbols whose 20-session average turnover is below this (VND) get no pulse level.
+const minAdvEnv = Number(process.env.PULSE_MIN_ADV20_VALUE ?? 10_000_000_000);
+const PULSE_MIN_ADV20_VALUE = Number.isFinite(minAdvEnv) && minAdvEnv >= 0 ? minAdvEnv : 10_000_000_000;
 const postgresAuth = databaseEnabled ? createPostgresAuthRepository(pool) : null;
 const passwordResets = databaseEnabled ? createPasswordResetRepository(pool) : null;
 const registration = databaseEnabled ? createRegistrationRepository(pool) : null;
@@ -69,7 +94,8 @@ const journal = databaseEnabled ? createJournalRepository(pool) : null;
 const investmentProfiles = databaseEnabled ? createInvestmentProfileRepository(pool) : null;
 const account = databaseEnabled ? createAccountRepository(pool) : null;
 const chat = databaseEnabled ? createChatRepository(pool) : null;
-const chatAssistant = createChatAssistant({ market, portfolios, plans, journal, watchlist: personalMarketTools });
+// CHAT_FAQ_DRAFTS=on (staging only) also serves FAQ entries nobody has approved yet, labelled as drafts.
+const chatAssistant = createChatAssistant({ market, portfolios, plans, journal, watchlist: personalMarketTools, faqDrafts: process.env.CHAT_FAQ_DRAFTS === 'on' });
 const notificationPreferences = databaseEnabled ? createNotificationPreferencesRepository(pool) : null;
 const notificationChannels = databaseEnabled ? createNotificationChannelsRepository(pool) : null;
 const sessions = new Map();
@@ -213,6 +239,9 @@ async function requirePortfolioStore(request, reply) {
 }
 async function requirePlansStore(request, reply) {
   if (!plans) return fail(reply, request, 503, 'PLANS_STORE_UNAVAILABLE', 'Trade plans require PostgreSQL.');
+}
+async function requireSessionBand(request, reply) {
+  if (!NV_SESSION_BAND) return fail(reply, request, 404, 'FEATURE_DISABLED', 'Chức năng dải theo phiên / lịch thanh toán đang tắt.');
 }
 async function requireJournalStore(request, reply) {
   if (!journal) return fail(reply, request, 503, 'JOURNAL_STORE_UNAVAILABLE', 'Journal requires PostgreSQL.');
@@ -558,11 +587,9 @@ app.get('/api/v1/chat/sessions/:sessionId/messages', { preHandler: [requireCapab
 });
 app.post('/api/v1/chat/sessions/:sessionId/messages', { preHandler: [requireCapability('chat.use.self'), requireChatStore] }, async (request, reply) => {
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(request.params.sessionId)) return fail(reply, request, 422, 'VALIDATION_ERROR', 'Invalid chat session id.');
-  const content = request.body?.content;
-  if (typeof content !== 'string' || !content.trim() || content.trim().length > 8000) return fail(reply, request, 422, 'VALIDATION_ERROR', 'Message must contain 1 to 8000 characters.');
+  const { content: question, contextSymbol } = validateChatMessage(request.body);
   await chat.assertSession(request.user.id, request.params.sessionId);
-  const question = content.trim();
-  const answer = await chatAssistant.answer({ user: request.user, question });
+  const answer = await chatAssistant.answer({ user: request.user, question, contextSymbol });
   return envelope(await chat.addExchange(request.user.id, request.params.sessionId, question, answer));
 });
 // FR-M12-07: chat log for analysts and admins, personal content masked.
@@ -671,7 +698,7 @@ app.get('/api/v1/market/summary', { preHandler: requireCapability('market.read')
 app.get('/api/v1/market/board', { preHandler: requireCapability('symbols.read') }, async () => envelope(await market.board()));
 // Electronic board snapshot: every listed stock with 3-level bid/ask, matched trade and foreign flows, plus index cards.
 app.get('/api/v1/market/live', { preHandler: requireCapability('symbols.read') }, async () =>
-  envelope(liveBoard?.snapshot() ?? { updatedAt: null, vn30: [], indices: [], rows: [] }));
+  envelope(liveBoard?.snapshot() ?? { updatedAt: null, vn30: [], vn100: [], hnx30: [], indices: [], rows: [] }));
 // Server-Sent Events: `board` carries { updatedAt, rows (changed only), indices? } after each SSI poll.
 // ponytail: every client gets every changed row (~1.5k symbols); filter per tab server-side if bandwidth matters.
 app.get('/api/v1/market/live/stream', { preHandler: requireCapability('symbols.read') }, (request, reply) => {
@@ -749,8 +776,23 @@ app.get('/api/v1/plans', { preHandler: [requireCapability('plans.manage.self'), 
 app.post('/api/v1/plans', { preHandler: [requireCapability('plans.manage.self'), requirePlansStore] }, async (request, reply) => {
   const canCalculateQuantity = ROLE_CAPABILITIES[request.user.role]?.includes('plans.calculate.quantity') ?? false;
   const plan = validatePlan(request.body, canCalculateQuantity);
+  const created = await plans.create(request.user.id, plan);
   reply.code(201);
-  return envelope(await plans.create(request.user.id, plan));
+  // UC-35 / BR-M16-06: keep the band the plan was checked against. No band (no model data) → the plan is saved without one.
+  if (!NV_SESSION_BAND) return envelope(created);
+  try {
+    const snapshot = await planBandSnapshot(plan);
+    if (snapshot) return envelope(await plans.addBandSnapshot(request.user.id, created.id, snapshot, { requireOpen: false }));
+  } catch (error) { request.log.warn({ err: error, plan: created.id }, 'band snapshot not saved'); }
+  return envelope(created);
+});
+// BR-M16-06: "cập nhật theo dải mới" adds the newest batch's band and keeps the earlier ones.
+app.post('/api/v1/plans/:id/band-snapshots', { preHandler: [requireCapability('plans.manage.self'), requirePlansStore, requireSessionBand, validateUuid] }, async (request) => {
+  const current = await plans.get(request.user.id, request.params.id);
+  if (!current) throw new ApiError(404, 'PLAN_NOT_FOUND', 'Không tìm thấy kế hoạch giao dịch.');
+  const snapshot = await planBandSnapshot(current);
+  if (!snapshot) throw new ApiError(409, 'NO_BAND', 'Chưa có dải dự báo cho mã này để cập nhật.');
+  return envelope(await plans.addBandSnapshot(request.user.id, current.id, snapshot));
 });
 app.patch('/api/v1/plans/:id', { preHandler: [requireCapability('plans.manage.self'), requirePlansStore, validateUuid] }, async (request) => {
   if (request.body && Object.hasOwn(request.body, 'status')) {
@@ -779,6 +821,13 @@ app.get('/api/v1/journal/stats', { preHandler: [requireCapability('journal.stats
   if (!['week', 'month', 'quarter'].includes(period)) throw new ApiError(422, 'VALIDATION_ERROR', 'period phải là week, month hoặc quarter.');
   const [summary, periods] = await Promise.all([journal.stats(request.user.id), journal.periodStats(request.user.id, period)]);
   return envelope({ ...summary, periods });
+});
+
+// UC-36 / BR-M16-07: habits over the user's own closed plans that carry a band snapshot; nothing below 10 plans.
+app.get('/api/v1/journal/habits', { preHandler: [requireCapability('journal.stats.read.self'), requirePlansStore, requireSessionBand] }, async (request) => {
+  const { closed, items } = await plans.habitPlans(request.user.id);
+  const stats = habitStats(items);
+  return envelope({ minPlans: HABIT_MIN_PLANS, closedPlans: closed, ...stats, items: stats.enough ? items : [] });
 });
 
 function parseJournalFilters(query) {
@@ -868,16 +917,96 @@ app.get('/api/v1/reports/journal.pdf', { preHandler: [requireCapability('reports
 
 app.get('/api/v1/symbols/:symbol', { preHandler: requireCapability('symbols.read') }, async (request, reply) => {
   const item = await market.symbol(request.params.symbol);
-  if (!item) return fail(reply, request, 404, 'NOT_FOUND', 'Không tìm thấy mã cổ phiếu.');
-  return envelope(item);
+  // Listed stocks outside the database still open, from their SSI board row (chart from DNSE, no forecasts).
+  const quote = item ? null : externalQuote(request.params.symbol.toUpperCase());
+  if (!item && !quote) return fail(reply, request, 404, 'NOT_FOUND', 'Không tìm thấy mã cổ phiếu.');
+  return envelope(item ?? applyForecastState(externalSymbolDetail(quote), { hasRangeBatch: false, cutoff: null }));
 });
+
+// ---- NV1 / NV2 ---------------------------------------------------------------------------------------------------
+// A symbol for the settlement / plan context: database symbols carry their forecast state; other listed stocks open
+// from their SSI board row without bands.
+async function sessionSymbol(symbol) {
+  const code = String(symbol ?? '').toUpperCase();
+  if (!SYMBOL_PATTERN.test(code)) throw new ApiError(422, 'VALIDATION_ERROR', 'Mã cổ phiếu không hợp lệ.');
+  const item = await market.symbol(code);
+  const quote = liveBoard?.quote(code) ?? null;
+  if (item) return { item, quote };
+  if (quote) return { item: applyForecastState(externalSymbolDetail(quote), { hasRangeBatch: false, cutoff: null }), quote };
+  throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy mã cổ phiếu.');
+}
+const optionalPrice = (value) => (value == null || value === '' ? null : Number(value) > 0 && Number(value) < 1e12 ? Number(value) : NaN);
+const ISO_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+// UC-32: bands of every tracked symbol in VND for the board / watchlist (the live price is placed on them by the web).
+app.get('/api/v1/market/bands', { preHandler: [requireCapability('forecast.read'), requireSessionBand] }, async () => {
+  const [board, calendar] = await Promise.all([market.board(), market.calendar()]);
+  const now = Date.now();
+  const today = vnDate(now);
+  return envelope({ today, cutoff: bandCutoff(now, calendar.days), items: board.items.map((item) => ({
+    symbol: item.symbol, exchange: item.exchange, analysisEnabled: item.analysisEnabled,
+    forecastStatus: item.forecastStatus, forecastReason: item.forecastReason,
+    news: item.forecasts?.t2?.news ?? item.forecasts?.t5?.news ?? null,
+    bands: priceBands(item, { quote: liveBoard?.quote(item.symbol) ?? null, holidays: calendar.days, today }),
+  })) });
+});
+// UC-33: pulse profile of a symbol (σ250, β, 20-session liquidity, volume by 15-minute mark).
+app.get('/api/v1/symbols/:symbol/pulse-profile', { preHandler: [requireCapability('symbols.read'), requireSessionBand] }, async (request, reply) => {
+  const symbol = request.params.symbol.toUpperCase();
+  if (!SYMBOL_PATTERN.test(symbol)) return fail(reply, request, 422, 'VALIDATION_ERROR', 'Mã cổ phiếu không hợp lệ.');
+  const profile = await market.sessionProfile(symbol);
+  return envelope({ symbol, profile, minAdv20Value: PULSE_MIN_ADV20_VALUE,
+    reason: profile ? null : 'Chưa có hồ sơ nhịp: tác vụ session.profile chưa chạy cho mã này (hoặc mã không có trong cơ sở dữ liệu).' });
+});
+// UC-33 on the board: every symbol's profile at once (the board shows the pulse level of the tracked symbols).
+app.get('/api/v1/market/pulse-profiles', { preHandler: [requireCapability('symbols.read'), requireSessionBand] }, async () =>
+  envelope({ minAdv20Value: PULSE_MIN_ADV20_VALUE, items: await market.sessionProfiles() }));
+// UC-34: settlement calendar of a buy order placed now, with the bands placed on their target sessions.
+app.get('/api/v1/market/settlement', { preHandler: [requireCapability('symbols.read'), requireSessionBand] }, async (request) => {
+  const { item, quote } = await sessionSymbol(request.query.symbol);
+  return envelope(planContext({ item, quote, calendar: await market.calendar(), settlementDays: SETTLEMENT_DAYS }));
+});
+// UC-35: the plan form asks the server where its levels sit (the same rules run again when the plan is saved).
+app.post('/api/v1/plans/band-preview', { preHandler: [requireCapability('plans.manage.self'), requireSessionBand] }, async (request) => {
+  const body = request.body ?? {};
+  const plan = { side: body.side === 'short' ? 'short' : 'long', entry_price: optionalPrice(body.entry_price), entry_price_max: optionalPrice(body.entry_price_max),
+    stop_price: optionalPrice(body.stop_price), target_price: optionalPrice(body.target_price), expires_on: ISO_DATE.test(body.expires_on ?? '') ? body.expires_on : null };
+  if ([plan.entry_price, plan.entry_price_max, plan.stop_price, plan.target_price].some(Number.isNaN)) throw new ApiError(422, 'VALIDATION_ERROR', 'Giá trong kế hoạch không hợp lệ.');
+  const { item, quote } = await sessionSymbol(body.symbol);
+  return envelope(planContext({ item, quote, calendar: await market.calendar(), settlementDays: SETTLEMENT_DAYS, plan }));
+});
+async function planBandSnapshot(plan) {
+  const { item, quote } = await sessionSymbol(plan.symbol);
+  const context = planContext({ item, quote, calendar: await market.calendar(), settlementDays: SETTLEMENT_DAYS, plan });
+  return context.bands?.t2 || context.bands?.t5 ? bandSnapshot(context, plan) : null;
+}
 
 app.get('/api/v1/symbols/:symbol/prices', { preHandler: requireCapability('history.read') }, async (request, reply) => {
   const symbol = request.params.symbol.toUpperCase();
   const range = request.query.range ?? '3m';
   if (!PRICE_RANGES.includes(range)) return fail(reply, request, 422, 'VALIDATION_ERROR', 'Khoảng thời gian không hợp lệ.');
-  const data = await market.prices(symbol, range);
+  let data = await market.prices(symbol, range);
+  if (!data && externalQuote(symbol)) {
+    try { data = await dnseChart.daily(symbol, range); } catch (error) {
+      request.log.warn({ err: error, symbol }, 'DNSE daily bars failed');
+      return fail(reply, request, 502, 'UPSTREAM_ERROR', 'Không lấy được dữ liệu giá từ DNSE, vui lòng thử lại.');
+    }
+  }
   return data ? envelope(data) : fail(reply, request, 404, 'NOT_FOUND', 'Không tìm thấy dữ liệu giá cho mã này.');
+});
+
+// Intraday candles (1, 5, 15, 30 minutes, 1 hour) from DNSE, cached a few seconds during the session.
+app.get('/api/v1/symbols/:symbol/intraday', { preHandler: requireCapability('history.read') }, async (request, reply) => {
+  if (!dnseChart) return fail(reply, request, 404, 'FEATURE_DISABLED', 'Biểu đồ trong phiên đang tắt.');
+  const symbol = request.params.symbol.toUpperCase();
+  const resolution = request.query.resolution ?? '5';
+  if (!SYMBOL_PATTERN.test(symbol) || !Object.hasOwn(INTRADAY_RESOLUTIONS, resolution)) {
+    return fail(reply, request, 422, 'VALIDATION_ERROR', 'Mã hoặc khung thời gian không hợp lệ (1, 5, 15, 30, 1H).');
+  }
+  try { return envelope(await dnseChart.intraday(symbol, resolution)); } catch (error) {
+    request.log.warn({ err: error, symbol, resolution }, 'DNSE intraday bars failed');
+    return fail(reply, request, 502, 'UPSTREAM_ERROR', 'Không lấy được dữ liệu trong phiên từ DNSE, vui lòng thử lại.');
+  }
 });
 
 app.get('/api/v1/symbols/:symbol/history.csv', { preHandler: requireCapability('history.csv.export') }, async (request, reply) => {
