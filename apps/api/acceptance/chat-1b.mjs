@@ -4,7 +4,7 @@
 // same staging data (createPostgresMarketRepository) with that one read changed, so no staging row is edited.
 import pg from 'pg';
 import { createPostgresMarketRepository } from '../src/market/repository.js';
-import { createChatAssistant, REFUSAL } from '../src/chat/assistant.js';
+import { createChatAssistant, ADVICE_PART_REFUSAL } from '../src/chat/assistant.js';
 
 const { BASE = 'http://127.0.0.1:3200', DATABASE_URL, API_PORT } = process.env;
 if (!DATABASE_URL || !new URL(DATABASE_URL).pathname.endsWith('_staging')) throw new Error('refusing: DATABASE_URL is not a _staging database');
@@ -40,8 +40,8 @@ try {
   m = await ask('Giá XYZ', 'FPT');
   check(m.items.length === 1 && m.items[0].symbol === 'XYZ' && m.items[0].status === 'missing', 'Giá XYZ with page FPT: not swapped for FPT', line(m.items));
   m = await ask('FPT T+5 bao nhiêu, có nên bán không?');
-  check(m.status === 'blocked' && m.content.startsWith(REFUSAL) && m.content.includes('Phần tra cứu dữ liệu trong câu này chưa được thực hiện'),
-    'mixed advice and lookup: blocked whole, says the lookup was not done');
+  check(m.status === 'complete' && line(m.items) === 'FPT t5 served, refused' && m.content.endsWith(ADVICE_PART_REFUSAL),
+    'mixed advice and lookup: the forecast is answered, the advice part refused at the end', line(m.items));
   m = await ask('FPT');
   check(m.items[0]?.status === 'clarify', 'FPT alone: asks what is wanted');
   m = await ask('Dự báo FPT, bắt đáy được chưa?');

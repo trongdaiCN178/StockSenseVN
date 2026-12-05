@@ -17,14 +17,14 @@
     "Trợ lý có tư vấn đầu tư không?"
   ],
   "definition": null,
-  "implementation_definition": "Chat chặn bằng luật mọi yêu cầu đặt lệnh, lời khuyên mua hay bán, giá kỳ vọng cho một mã hay tư vấn cá nhân, kể cả khi câu có kèm phần tra cứu dữ liệu (phần tra cứu khi đó chưa được thực hiện). Câu trả lời chứa cụm từ bị cấm được thay bằng câu từ chối.",
+  "implementation_definition": "Chat chặn bằng luật mọi yêu cầu đặt lệnh, lời khuyên mua hay bán, giá kỳ vọng cho một mã hay tư vấn cá nhân, Câu có kèm phần tra cứu dữ liệu thì phần tra cứu vẫn được trả lời bằng mẫu cố định và phần xin tư vấn bị từ chối ở câu cuối. Câu trả lời chứa cụm từ bị cấm được thay bằng câu từ chối.",
   "formula": null,
   "parameters": [],
   "unit": null,
   "interpretation": null,
   "limitations": [],
   "not_equivalent_to": [],
-  "answer_short": "Trợ lý StockSense chỉ trả lời về dữ liệu và cách đọc các chỉ số trên web; nó không đưa lệnh, lời khuyên mua hay bán, giá kỳ vọng cho một mã hay tư vấn đầu tư cá nhân. Câu hỏi có kèm yêu cầu tư vấn bị từ chối cả câu; bạn có thể hỏi riêng phần dữ liệu. Mọi thông tin chỉ mang tính tham khảo.",
+  "answer_short": "Trợ lý StockSense chỉ trả lời về dữ liệu và cách đọc các chỉ số trên web; nó không đưa lệnh, lời khuyên mua hay bán, giá kỳ vọng cho một mã hay tư vấn đầu tư cá nhân. Câu hỏi vừa tra cứu vừa xin tư vấn thì phần dữ liệu vẫn được trả lời, phần xin tư vấn bị từ chối. Mọi thông tin chỉ mang tính tham khảo.",
   "answer_detail": null,
   "sources": [
     {

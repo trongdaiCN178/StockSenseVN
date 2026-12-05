@@ -187,7 +187,17 @@ const MAX_SYMBOLS = 3;
 const DIRECTION_NOTE = 'Mô hình ước lượng giá có thể đi xa bao nhiêu, không dự báo chiều tăng giảm. Dự báo chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.';
 const fromPage = (symbol) => `Mã ${symbol} lấy từ trang đang xem.`;
 const ASK_WHAT = (symbol) => `Bạn muốn xem gì về ${symbol}: giá, dự báo T+2/T+5, tin tức hay chỉ báo kỹ thuật?`;
-const MIXED_NOTE = 'Phần tra cứu dữ liệu trong câu này chưa được thực hiện vì câu có kèm yêu cầu tư vấn. Bạn có thể hỏi riêng phần dữ liệu.';
+// A lookup asked together with advice (spec 2026-11-30 §3, revised by the owner on 2026-12-05): the lookup is answered from
+// the templates and this line refuses the advice part. It is added after the output filter, and passes it anyway.
+export const ADVICE_PART_REFUSAL = 'Mình không đưa khuyến nghị mua/bán, lệnh hay giá mục tiêu, nên không trả lời phần xin tư vấn trong câu hỏi. '
+  + 'Dữ liệu ở trên chỉ để tham khảo, không phải tư vấn đầu tư.';
+// The advice words are taken out of the question before the lookup is routed, so they are not read as an unanswered part.
+const stripAdvice = (norm) => ORDER_PATTERNS.reduce((rest, pattern) => rest.replace(new RegExp(pattern.source, 'g'), ' '), norm).replace(/\s+/g, ' ').trim();
+function refuseAdvicePart(reply, refused) {
+  if (!refused || reply.status === 'blocked') return reply;
+  return { ...reply, content: `${reply.content}\n\n${ADVICE_PART_REFUSAL}`,
+    items: [...itemsOf(reply), { intent: 'advice_request', status: 'refused', reasonCode: 'mixed_with_advice' }] };
+}
 // shortcut: only an upper-case ticker marks the lookup part; a lower-case one gets the plain refusal. Use resolveSymbols if that matters.
 const TICKER_LIKE = /(?<![\p{L}\p{N}])[A-Z0-9]{3}(?![\p{L}\p{N}])/u;
 const ADVICE_PRICE = /\b(gia muc tieu|diem mua|diem ban|gia mua|gia ban)\b/g;
@@ -345,17 +355,19 @@ export function createChatAssistant(deps) {
 
   async function answer({ user, question, contextSymbol = null, requestId = null }) {
     const text = String(question ?? '').trim();
-    const norm = normalize(text);
+    let norm = normalize(text);
+    let adviceRefused = false;
     const result = (intent, content, citations = [], extra = {}) => ({ intent, content, citations, status: 'complete', filterResult: 'pass', personal: PERSONAL_INTENTS.has(intent), engine: CHAT_ENGINE, ...extra });
 
     if (!MY.test(norm) && PLAN_ADVICE.some((pattern) => pattern.test(norm))) {
       return withItems(result('advice_request', PLAN_REFUSAL, [], { status: 'blocked', filterResult: 'input_blocked', items: [{ intent: 'advice_request', status: 'refused', reasonCode: 'plan_levels' }] }));
     }
     if (ORDER_PATTERNS.some((pattern) => pattern.test(norm))) {
-      // Spec 2026-11-30 §3: a question mixing advice with a lookup stays blocked whole, and says the lookup was not done.
+      // Spec 2026-11-30 §3 (revised 2026-12-05): advice alone is refused; advice next to a lookup gets the lookup and a closing refusal.
       const mixed = TICKER_LIKE.test(text) && (FORECAST.test(norm) || SYMBOL_DATA.test(norm.replace(ADVICE_PRICE, ' ').replace(NOT_SYMBOL_DATA, ' ')));
-      return withItems(result('advice_request', mixed ? `${REFUSAL}\n\n${MIXED_NOTE}` : REFUSAL, [],
-        { status: 'blocked', filterResult: 'input_blocked', items: [{ intent: 'advice_request', status: 'refused', reasonCode: mixed ? 'mixed_with_advice' : null }] }));
+      if (!mixed) return withItems(result('advice_request', REFUSAL, [], { status: 'blocked', filterResult: 'input_blocked', items: [{ intent: 'advice_request', status: 'refused', reasonCode: null }] }));
+      adviceRefused = true;
+      norm = stripAdvice(norm);
     }
     if (OTHER_USER_PATTERNS.some((pattern) => pattern.test(norm))) {
       return withItems(result('other_user', OTHER_USER, [], { status: 'blocked', filterResult: 'input_blocked' }));
@@ -372,7 +384,7 @@ export function createChatAssistant(deps) {
       const dropped = checked.ok && droppedPart(checked.items, norm, set);
       if (checked.ok && usefulPlan(checked.items) && !dropped) {
         const reply = await executePlan(checked.items, { norm, text, requestId, result: (intent, content, citations, extra) => result(intent, content, citations, { engine: `planner:${deps.planner.model}@${PROMPT_VERSION}`, ...extra }) });
-        return withItems(filterOutput(reply));
+        return withItems(refuseAdvicePart(filterOutput(reply), adviceRefused || reply.adviceRefused));
       }
       plannerFallback = !checked.ok ? checked.reason : dropped ? 'missing_part' : 'no_symbol_plan';
     }
@@ -444,7 +456,7 @@ export function createChatAssistant(deps) {
         : known ? (pageSymbols.length && known.items.some((item) => item.symbol) ? { ...known, content: `${fromPage(pageSymbols[0])}\n\n${known.content}` } : known)
           : result('no_data', `${NO_DATA} Mình chỉ trả lời về giá, dự báo, tin tức của ${board.items.length} mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ "hướng dẫn" để xem ví dụ câu hỏi.`);
     }
-    const final = withItems(filterOutput(plannerFallback ? { ...outcome, plannerFallback } : outcome));
+    const final = withItems(refuseAdvicePart(filterOutput(plannerFallback ? { ...outcome, plannerFallback } : outcome), adviceRefused));
     if (deps.planner?.mode === 'shadow' && !isPersonal(norm)) shadowPlan({ text, contextSymbol, known: set, baseline: final.items, requestId });
     return final;
   }
@@ -513,10 +525,11 @@ export function createChatAssistant(deps) {
     const covers = (reply, symbol) => Boolean(reply?.items.some((part) => part.intent === 'knowledge_data' && part.symbol === symbol));
     const addKnowledge = () => { if (!knownAdded) parts.push(known); knownAdded = true; };
     const dataParts = items.filter((item) => PLAN_DATA.has(item.intent));
-    if (items.some((item) => item.intent === 'advice')) {
-      return result('advice_request', dataParts.length ? `${REFUSAL}\n\n${MIXED_NOTE}` : REFUSAL, [], { status: 'blocked', filterResult: 'input_blocked',
-        items: [{ intent: 'advice_request', status: 'refused', reasonCode: dataParts.length ? 'mixed_with_advice' : null }] });
+    const adviceRefused = items.some((item) => item.intent === 'advice');
+    if (adviceRefused && !dataParts.length) {
+      return result('advice_request', REFUSAL, [], { status: 'blocked', filterResult: 'input_blocked', items: [{ intent: 'advice_request', status: 'refused', reasonCode: null }] });
     }
+    items = items.filter((item) => item.intent !== 'advice'); // refused in one closing line (refuseAdvicePart)
     if (new Set(items.filter((item) => item.symbol).map((item) => item.symbol)).size > MAX_SYMBOLS) {
       return result('clarify', `Mỗi câu mình xử lý tối đa ${MAX_SYMBOLS} mã. Bạn hãy tách câu hỏi.`);
     }
@@ -588,7 +601,7 @@ export function createChatAssistant(deps) {
     // G4: an entry the question names by alias that has no approved text and no part above: say so rather than drop it.
     else if (!knownAdded && !leftAdded && notApprovedTopic(text) && !faqTopics.has(notApprovedTopic(text))) parts.push(notApproved(result));
     const lead = parts.find((part) => !['clarify', 'unanswered', 'unknown_symbol'].includes(part.intent)) ?? parts[0];
-    return { ...lead, content: parts.map((part) => part.content).join('\n\n'), citations: parts.flatMap((part) => part.citations), items: parts.flatMap(itemsOf) };
+    return { ...lead, content: parts.map((part) => part.content).join('\n\n'), citations: parts.flatMap((part) => part.citations), items: parts.flatMap(itemsOf), adviceRefused };
   }
 
   function glossaryTerm(norm) {

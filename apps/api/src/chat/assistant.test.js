@@ -1,7 +1,7 @@
 // FR-M12-08: anti-fabrication suite for the rule-based chat. Factual questions must quote the stored data;
 // trap questions (orders, unknown symbols, missing data, other users' data) must be refused or answered with NO_DATA.
 import { describe, it, expect } from 'vitest';
-import { createChatAssistant, filterOutput, NO_DATA, REFUSAL, PLAN_REFUSAL } from './assistant.js';
+import { createChatAssistant, filterOutput, violatesPolicy, NO_DATA, REFUSAL, PLAN_REFUSAL, ADVICE_PART_REFUSAL } from './assistant.js';
 import { PROMPT_VERSION } from './planner/plan.js';
 import { applyForecastState } from '../market/session-band.js';
 
@@ -247,13 +247,20 @@ describe('forecast cards in chat', () => {
       expect(reply.content, question).not.toContain('lấy từ trang đang xem');
     }
   });
-  it('still blocks a mixed data and advice question whole, and says the lookup was not done', async () => {
-    const reply = await ask('FPT T+5 bao nhiêu, có nên bán không?');
-    expect(reply).toMatchObject({ status: 'blocked', filterResult: 'input_blocked' });
-    expect(reply.content.startsWith(REFUSAL)).toBe(true);
-    expect(reply.content).toContain('Phần tra cứu dữ liệu trong câu này chưa được thực hiện');
-    expect(reply.citations).toHaveLength(0);
-    expect(reply.items).toEqual([expect.objectContaining({ intent: 'advice_request', status: 'refused', reasonCode: 'mixed_with_advice' })]);
+  it('answers the lookup of a mixed data and advice question, and refuses the advice part in a closing line', async () => {
+    for (const question of ['FPT T+5 bao nhiêu, có nên bán không?', 'Giá FPT hôm nay và có nên mua không?', 'Tin FPT, mua hay bán?']) {
+      const reply = await ask(question);
+      expect(reply.status, question).toBe('complete');
+      expect(reply.content.endsWith(ADVICE_PART_REFUSAL), question).toBe(true);
+      expect(reply.content, question).not.toContain('Câu hỏi còn phần mình chưa xử lý được');
+      expect(reply.items.at(-1), question).toMatchObject({ intent: 'advice_request', status: 'refused', reasonCode: 'mixed_with_advice' });
+      expect(reply.items.filter((i) => i.status === 'served').length, question).toBeGreaterThan(0);
+      expect(reply.overallStatus, question).toBe('partial');
+    }
+  });
+  it('the closing refusal passes the output filter, and advice alone is still refused whole', async () => {
+    expect(violatesPolicy(ADVICE_PART_REFUSAL)).toBe(false);
+    expect(await ask('Có nên mua FPT không?')).toMatchObject({ status: 'blocked', content: REFUSAL, filterResult: 'input_blocked' });
   });
   it('names what it did not answer', async () => {
     expect((await ask('So sánh dự báo của FPT')).content).toContain('Cần hai mã để so sánh.');
@@ -663,12 +670,12 @@ describe('planner, primary mode: the model plans, the backend checks and answers
     expect(reply.content).not.toMatch(/dải của \w+ rộng hơn/);
     expect(reply.engine).toBe(`planner:bonsai-test@${PROMPT_VERSION}`);
   });
-  it('blocks the whole question when the plan has an advice part', async () => {
+  it('answers the data part of a plan with an advice part, and refuses the advice in a closing line', async () => {
     const { bot } = withPlan([row('price', 'HPG'), row('advice', 'HPG')]);
     const reply = await bot.answer({ user: trader, question: 'Giá HPG hôm nay, liệu có ổn để gom thêm?' });
-    expect(reply).toMatchObject({ status: 'blocked', filterResult: 'input_blocked' });
-    expect(reply.content).toContain('Phần tra cứu dữ liệu trong câu này chưa được thực hiện');
-    expect(reply.citations).toHaveLength(0);
+    expect(reply.status).toBe('complete');
+    expect(reply.items.map((i) => `${i.intent}:${i.status}`)).toEqual(['price:served', 'advice_request:refused']);
+    expect(reply.content.endsWith(ADVICE_PART_REFUSAL)).toBe(true);
   });
   it('falls back to the rules on a timeout or an invalid plan, and says why', async () => {
     for (const [plan, reason] of [[() => ({ ok: false, reason: 'timeout', waitMs: 6000, inferenceMs: 0 }), 'timeout'], [[row('forecast', 'VCB', 'T+2')], 'unfounded_symbol']]) {
