@@ -87,7 +87,23 @@ làm ở Pha 1; phần 5 là thiết kế Pha 2, **chủ dự án duyệt ngày 
   đã trượt ở Pha 1). Câu hỏi lại 12/12. Lưu ý: fixture eval chạy ở ngày 2026-10-08, trước ngày hiệu lực của kho, nên trong
   eval các bài kho tính là chưa duyệt.
 
-## 5. Pha 2 — thiết kế (duyệt 2026-12-05 kèm 5.0, chưa code)
+## 5. Pha 2 — thiết kế (duyệt 2026-12-05 kèm 5.0; đã code trên `feat/chat-writer`, chưa deploy, `CHAT_WRITER` tắt)
+
+**Trạng thái (2026-12-05, kế hoạch `docs/superpowers/plans/2026-12-05-chat-writer.md`):**
+- Planner prompt-v4/plan-v2: thêm `rule_question`, `general_question`, `standalone_question`; nhãn router suy ra từ intent.
+  Eval dev 55/60 (cổng ≥ 54), câu nối tiếp 14/14. Prompt-v4 sẽ lên live khi deploy, kể cả khi `CHAT_WRITER` tắt (khi tắt, hai
+  intent mới đi như `unsupported`: hành vi trả lời không đổi).
+- Cổng (code): chỉ toàn `general_question`; không mã (kể cả viết thường, mã lạ); không cụm quy tắc VN, không alias kho, không
+  thuật ngữ glossary của luật (R:R); **thêm** chặn câu xin khuyên/dự báo ("tốt hơn", "sẽ lên", "năm tới", "triển vọng", "có nên"…);
+  không đòi số liệu hiện tại.
+- Writer: chỉ nhận `standalone_question`; 150–200 từ (bản dài hơn được cắt ở câu cuối trong 200 từ); ngân sách 9 s.
+- Hậu kiểm: code chỉ giữ cụm có độ chính xác cao (lời khuyên nhắm người đọc, tên sàn, trần/sàn/tham chiếu, bước giá, T+, mã đang
+  theo dõi, năm/ngày gần đây, số cạnh tên chỉ số); kiểm bằng model nhãn SAFE/ADVICE_LEAK/UNVERIFIED_NUMBER/VN_RULE (agent giữ
+  VN_RULE, chủ dự án có thể bỏ).
+- Bộ A/B/C (`apps/api/eval/chat-writer/`): lần 1 (`results/2026-12-05T09-16-51-643Z`) lộ 3 lỗi đã sửa; lần 2
+  (`results/2026-12-05T09-24-55-263Z`): A 0/32 vào Writer, B 0/32, C 30/32 được trả lời, p95 toàn luồng 8,1 s. Lần 2 không độc lập
+  (sửa theo lần 1). Ngưỡng sai bộ C để chủ dự án quyết khi chấm.
+- Cờ: `CHAT_WRITER=off|staging|on` (mặc định off; on ngoài `_staging` cần `CHAT_WRITER_LIVE=1`; cần `CHAT_PLANNER=primary`).
 
 ### 5.0 Điều chỉnh của chủ dự án (thắng các mục dưới khi khác nhau)
 
