@@ -231,9 +231,9 @@ Nhật ký quản trị (US-25/UC-25, FR-M7-05/11): mỗi sự kiện gồm th�
 
 Chat là thành phần duy nhất gọi mô hình ngôn ngữ theo yêu cầu của người dùng, nên thiết kế xoay quanh một nguyên tắc: mô hình chỉ diễn đạt dữ liệu đã truy xuất, và mọi số liệu trong câu trả lời phải đối chiếu được với dữ liệu đó.
 
-**Nhận câu hỏi:** api kiểm tra phiên, vai trò và hạn mức, rồi gọi POST /ask của chat trong mạng nội bộ Docker với user_id, session_id, câu hỏi và 6 lượt hội thoại gần nhất; chat không nhận danh tính từ trình duyệt.
+**Nhận câu hỏi:** api kiểm tra phiên, vai trò và hạn mức, rồi gọi POST /ask của chat trong mạng nội bộ Docker với user_id, session_id, câu hỏi và 6 lượt hội thoại gần nhất; chat không nhận danh tính từ trình duyệt. *Hiện trạng 05/12/2026:* chat là module trong API (E2); trình duyệt gửi tối đa 4 lượt gần nhất từ sessionStorage (câu hỏi và các phần đã trả lời), chỉ đưa vào prompt bộ tách ý, server không lưu, không log.
 
-**Bộ chặn đầu vào:** quy tắc từ khóa và mẫu câu (nên mua, bán, đặt lệnh, giá mục tiêu, mua bao nhiêu...) nhận ra yêu cầu lệnh hoặc tư vấn cá nhân hóa và trả thông điệp cố định kèm gợi ý xem dự báo, giải thích hoặc Trade Plan của chính người dùng, không gọi mô hình ngôn ngữ (FR-M12-03).
+**Bộ chặn đầu vào:** quy tắc từ khóa và mẫu câu (nên mua, bán, đặt lệnh, giá mục tiêu, mua bao nhiêu...) nhận ra yêu cầu lệnh hoặc tư vấn cá nhân hóa và trả thông điệp cố định kèm gợi ý xem dự báo, giải thích hoặc Trade Plan của chính người dùng, không gọi mô hình ngôn ngữ (FR-M12-03). Từ 05/12/2026, câu có kèm phần tra cứu dữ liệu được trả phần dữ liệu và từ chối phần khuyến nghị ở câu cuối.
 
 **Truy xuất:** nhận diện mã (trong symbols.is_enabled), kỳ hạn, ngày và nhóm ý định (dự báo, lý do, tin tức, lịch sử/hit rate, thuật ngữ, dữ liệu cá nhân); mỗi nhóm ứng với một hàm truy vấn tham số hóa chạy bằng role CSDL chỉ đọc có RLS và user_id của phiên. Kết quả là các bản ghi dữ kiện có mã tham chiếu (ví dụ forecast:18342, news:5521). Không có dữ liệu thì trả lời "Hệ thống không có dữ liệu này" mà không gọi mô hình ngôn ngữ (FR-M12-02).
 

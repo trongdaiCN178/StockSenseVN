@@ -5,13 +5,14 @@ duyệt mở khách, không xác nhận hiện trạng repo hoặc LM Studio. Á
 nghiệm thu; giữ căn cứ PRD v0.0.4, SDD v0.0.5, báo cáo hiện trạng H1–H11 và plan 1a của bản gốc
 (`2026-11-28-stocksense-chat-llm-design.md`) làm phụ lục đối chiếu. Chỗ hai bản khác nhau, bản này thắng.
 Quyết định của chủ dự án ngày 2026-11-30 ở mục 10. Plan thực hiện: `docs/superpowers/plans/2026-11-29-stocksense-chat-1b.md`.
+**Sửa ngày 2026-12-05 (chủ dự án, `2026-12-05-chat-writer-decisions.md`):** câu trộn không còn bị chặn cả câu (§3); lịch sử hội thoại được gửi cho bộ tách ý (§1).
 
 ## 1. Mục tiêu và phạm vi
 
 Chat tiếng Việt trả lời đủ từng ý trong phạm vi dữ liệu website phục vụ. "Đủ" nghĩa là mỗi ý được trả đúng, được giải
 thích vì sao chưa trả được, hoặc có câu hỏi làm rõ cần thiết. Không coi bịa cho đủ hoặc từ chối toàn bộ là đạt. Không
 có lời khuyên mua/bán, xếp hạng "đáng mua", giải thích nhân quả không có bằng chứng hoặc dự báo ngoài pipeline. Không
-thêm SQL/tool do model sinh, lịch sử hội thoại vào prompt, tóm tắt tin, embeddings, huấn luyện lại, dịch vụ riêng hay
+thêm SQL/tool do model sinh, lịch sử hội thoại vào prompt (*sửa 2026-12-05: được gửi tối đa 4 lượt cho bộ tách ý*), tóm tắt tin, embeddings, huấn luyện lại, dịch vụ riêng hay
 thay đổi AI_Core/Rangecast. Tắt LM Studio vẫn trả được dữ liệu và FAQ gốc.
 
 ## 2. Luồng và hợp đồng trả lời
@@ -61,6 +62,10 @@ Asia/Ho_Chi_Minh; cho thấy khoảng ngày đã dùng. Mặc định cửa sổ
 Câu trộn dữ liệu và lời khuyên: tiếp tục chặn toàn câu theo chính sách hiện hành; nói rõ phần tra cứu chưa được thực
 hiện. Chỉ sau khi FR-M12-03 và AC-22 được sửa và duyệt mới trả dữ liệu hợp lệ, từ chối vế lời khuyên và giữ
 `filter_result=input_blocked` nếu còn consumer phụ thuộc. Không dùng classifier để gỡ một chặn đã được luật xác lập.
+*Sửa 2026-12-05 (chủ dự án, `2026-12-05-chat-writer-decisions.md`):* FR-M12-03 đã sửa. Câu trộn được trả phần dữ liệu bằng
+mẫu cố định, vế xin khuyến nghị bị từ chối bằng một câu cuối; câu chỉ xin khuyến nghị vẫn bị chặn như trước. Câu trả lời có
+`status=complete`, `filter_result=pass` và một phần `advice_request` `refused` (`mixed_with_advice`); trang admin đọc phần đó,
+không còn consumer cần `input_blocked` cho câu trộn.
 
 ## 4. Dữ liệu, nguồn và cách diễn đạt
 

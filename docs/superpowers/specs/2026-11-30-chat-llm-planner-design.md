@@ -2,7 +2,8 @@
 
 Ngày 2026-11-30. Chủ dự án chọn phương án A và chốt 5 bước trong phiên. **Bổ sung** cho
 `2026-11-30-stocksense-chat-grounded-revision.md`: chỗ khác nhau, văn bản này thắng **chỉ trong staging**. Không phê duyệt mở
-khách, không đổi chính sách chặn câu trộn lời khuyên. Plan: `docs/superpowers/plans/2026-11-29-stocksense-chat-1b.md`,
+khách, không đổi chính sách chặn câu trộn lời khuyên (*sửa 2026-12-05: chính sách đó đã đổi, và bộ tách ý nhận tối đa 4 lượt
+trước; xem `2026-12-05-chat-writer-decisions.md`*). Plan: `docs/superpowers/plans/2026-11-29-stocksense-chat-1b.md`,
 phần "Giai đoạn 2a".
 
 ## 1. Mục đích

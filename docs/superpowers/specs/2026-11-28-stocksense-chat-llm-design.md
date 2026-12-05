@@ -6,6 +6,9 @@ Ngày: 2026-11-28, sửa lần 2 cùng ngày sau review của chủ dự án.
 bản này giữ làm phụ lục đối chiếu (H1–H11, lát 1a). Chỗ hai bản khác nhau, bản sửa thắng.
 Mã nằm ở repo `../StockSenseVN`. Plan lát cắt: `docs/superpowers/plans/2026-11-28-stocksense-chat-cards-slice.md`.
 Căn cứ: PRD v0.0.4 (UC-19, FR-M12-01..08, NFR-13/14, AC-21/22/26), SDD v0.0.5 mục 5.3, các phép thử ngày 2026-11-28.
+**Sửa ngày 2026-12-05 (chủ dự án, `2026-12-05-chat-writer-decisions.md`):** số liệu thật vẫn không đi qua model; thêm (Pha 2, chưa xây) một nhánh trả lời mở
+có kiểm soát `general_finance_open` cho kiến thức kinh tế – tài chính chung không cần số liệu thời gian thực. E3 sửa: client
+gửi tối đa 4 lượt gần nhất cho bộ tách ý (mục 10).
 
 ## 1. Mục đích
 
@@ -111,6 +114,7 @@ Trang mã / Chat → API → phiên, quyền, hạn mức → chặn theo luật
 2. Bộ phân loại là **bộ phụ cho câu mơ hồ**, thử trên staging. Đầu ra ép theo JSON schema
    `advice | out_of_scope | data | unclear`. Mã, kỳ hạn, loại dữ liệu chỉ do luật xác định.
 3. Không xác định được thì hỏi lại hoặc trả mẫu. Bỏ mặc định "có mã thì trả giá". Không có chế độ trả lời tự do.
+   *Sửa 2026-12-05:* ngoại lệ duy nhất là nhánh `general_finance_open` của Pha 2 (`2026-12-05-chat-writer-decisions.md`); không áp cho số liệu, quy tắc sàn VN hay khuyến nghị.
 4. **Kết quả được phân loại và lưu theo từng phần** đã xử lý: ý định, mã, kỳ hạn, kết quả
    (`served | missing | unavailable | refused | unanswered | clarify`, bản sửa mục 2), tham chiếu bản ghi.
 5. Câu trộn ("FPT T+5 bao nhiêu, có nên bán không?"): **giữ hành vi hiện tại, chặn cả câu, cho tới khi chủ dự án sửa
@@ -238,7 +242,7 @@ nhận"). Không chọn ngưỡng sau khi thấy điểm.
 |---|---|---|---|---|
 | E1 | Chưa có RLS (SDD 5.3, NFR-14) | Giai đoạn staging: truy vấn lọc `user_id` từ phiên | Phải giải quyết trước khi mở khách | Chỉ trong phạm vi staging |
 | E2 | Chat là module trong API, không phải dịch vụ riêng (SDD D11) | Cờ tắt riêng, ngân sách và hàng đợi LLM | Xem lại ở Giai đoạn 3 | Chủ dự án đồng ý giữ, không thêm dịch vụ |
-| E3 | Không gửi lịch sử hội thoại cho model (SDD 5.3: 6 lượt) | Không suy mã từ lượt trước; hỏi lại | Xem lại sau Giai đoạn 2 | Ghi nhận |
+| E3 | Không gửi lịch sử hội thoại cho model (SDD 5.3: 6 lượt). **Sửa 2026-12-05:** client gửi tối đa 4 lượt (câu hỏi + các phần đã trả lời, không gửi văn bản trả lời) từ `sessionStorage`, chỉ vào prompt bộ tách ý; server không lưu, không log | Câu không có lượt trước vẫn dùng prompt-v3 nguyên văn; mã của lượt trước chỉ được dùng khi câu không nêu mã | — | Chủ dự án, 2026-12-05 |
 
 **Cập nhật PRD cần mở:** AC-21 (còn đòi dự báo "tăng", xác suất, ≥ 3 yếu tố) cho mô hình dải giá; FR-M12-03 và AC-22
 cho câu trộn (mục 5.4.5). Mã ở lát 1a không cài phần AC-21 cũ.
