@@ -1,7 +1,7 @@
 # Chat: quyết định ngày 2026-12-05 và thiết kế Pha 2 (nhánh trả lời mở)
 
 Ngày 2026-12-05. Phần 1–3 là quyết định của chủ dự án (tuanhm), viết trong phiên Claude Code cùng ngày; phần 4 là việc đã
-làm ở Pha 1; phần 5 là **thiết kế đề xuất cho Pha 2, chờ chủ dự án duyệt, chưa code**. Văn bản này sửa:
+làm ở Pha 1; phần 5 là thiết kế Pha 2, **chủ dự án duyệt ngày 2026-12-05 kèm ba điều chỉnh (5.0)**, chưa code. Văn bản này sửa:
 `2026-11-28-stocksense-chat-llm-design.md` (mục 5.3 ý 3, E3), `2026-11-30-stocksense-chat-grounded-revision.md` (§1, §3),
 `2026-11-30-chat-llm-planner-design.md` (phần mở đầu), PRD FR-M12-03/UC-19, SDD 5.3.
 
@@ -60,9 +60,38 @@ làm ở Pha 1; phần 5 là **thiết kế đề xuất cho Pha 2, chờ chủ 
     `prompt-v3+history-v1` cho ba câu sau; phần `forecast HPG t5` cho "còn HPG thì sao?", `price FPT` + `advice_request
     refused` cho câu hỗn hợp. Log API: 0 lần xuất hiện câu hỏi hay `previousTurns`.
   - Live (`feature/tuanhm-work`, chưa có Pha 1): 2 lượt chat thật từ lúc deploy 01:00 đến 12:30, cả hai `content` NULL.
-  - Thấy thêm, chưa sửa: danh sách phiên ghi "0 tin nhắn" cho cả phiên có tin (đếm theo nội dung, mà server không còn lưu nội dung).
+  - Thấy thêm: danh sách phiên ghi "0 tin nhắn" cho cả phiên có tin (đếm hàng có nội dung). Sửa theo yêu cầu chủ dự án:
+    đếm hàng metadata `assistant` của phiên, ghi "N câu hỏi" (`330ab09`).
+- **Deploy 2026-12-05 12:43** (chủ dự án đồng ý): `feature/tuanhm-work` fast-forward `9357193` → `330ab09`; 696/696 test và
+  `kb:validate` (63 mục phục vụ) trong thư mục live; build web (`index-C0nj-V-B.js`); `systemctl --user restart
+  stocksense-api` 12:43:49; worker không restart; không có migration. Sau deploy: API 401 cho route cần đăng nhập, log không
+  lỗi, Caddy và https://stocksense.id.vn phục vụ bundle mới (có `previousTurns`, "câu hỏi"). Thử trong process với tài khoản
+  DB chỉ đọc của chat trên live: câu hỗn hợp trả giá + từ chối, RS20, lãi suất liên ngân hàng, mức 20/50/80 phục vụ; "Có nên
+  mua FPT không?" vẫn bị chặn. Quay lui: `git reset --hard 9357193` trong `../StockSenseVN`, build web, restart API.
+- **Vì sao eval tụt 55 → 49** (đo 2026-12-05): không do model. Model, prompt, `temperature 0`, `reasoning_effort none`,
+  ngân sách 6000 ms giống nhau; kế hoạch thô của model **giống hệt 54/54 câu** giữa lần 04/12 và 05/12 (chỉ khác d38–d45
+  vì luật không còn chặn trước model). Lần 04/12 (22:42) chạy trên code trước khi gộp kho tri thức; chạy lại d13, d15, d25,
+  d28, d35 trên `52f4254` hôm nay: 5/5 đạt. Hai cơ chế của kho tri thức (`04c6606`, `544957e`, deploy 01:00 ngày 05/12):
+  1. **Phần kiến thức gắn thêm theo alias** (cuối `executePlan`): d13 "dải dự báo" thêm bài `band-80`; d28 "Biên độ dao động
+     dự kiến của MWG sau 2 phiên" thêm bài **biên độ giá trần/sàn** (`price-band-limit@2`, alias "biên độ dao động") cạnh dự
+     báo: câu trả lời sai chủ đề đang chạy trên live.
+  2. **Chốt G1** (`droppedPart`) báo nhầm model bỏ sót vế rồi trả về luật, luật trả kém hơn: d15 "biến động trong khoảng nào"
+     đọc thành giá; d25 "trung bình 50 phiên" đọc thành dự báo; d35 "mức biến động" đọc thành giá.
+  Năm câu còn lại (d12, d23, d48, d51, d60) trượt cả hai lần.
 
-## 5. Pha 2 — thiết kế đề xuất (CHỜ DUYỆT, chưa code)
+## 5. Pha 2 — thiết kế (duyệt 2026-12-05 kèm 5.0, chưa code)
+
+### 5.0 Điều chỉnh của chủ dự án (thắng các mục dưới khi khác nhau)
+
+1. Danh sách chặn quy tắc VN dùng **cụm từ đặc thù giao dịch**, không dùng từ đơn: phí giao dịch, phí môi giới, thuế chuyển
+   nhượng, thuế cổ tức, giá trần, giá sàn, giá tham chiếu, biên độ, bước giá, T+, margin, HOSE, HNX, UPCoM…; "phí cơ hội",
+   "chính sách thuế" không bị chặn.
+2. Writer trả lời **150–200 từ**. Bộ tách ý xuất thêm `standalone_question` (câu hỏi độc lập đã bổ sung ngữ cảnh từ lượt
+   trước); Writer nhận câu đó thay cho câu gốc.
+3. **Không loại bản trả lời chỉ vì có chữ số.** Code chỉ chặn số gắn với mốc thời gian gần đây hoặc số liệu/mã thị trường
+   thật; lớp kiểm model (`UNVERIFIED_NUMBER`) phân biệt ví dụ minh họa với số liệu thị trường bịa.
+4. Giữ: `CHAT_WRITER` tắt mặc định; nhãn "Kiến thức chung do AI giải thích (tham khảo)"; cổng ba bộ A, B, C (mỗi bộ ≥ 30
+   câu), chạy xong gửi kết quả để chủ dự án tự chấm trước khi bật trên production.
 
 ### 5.1 Router: bốn nhãn ở bước tách ý
 
