@@ -722,6 +722,29 @@ describe('planner, primary mode: the model plans, the backend checks and answers
     const reply = await bot.answer({ user: trader, question: 'Giá XYZ và kể lịch sử công ty' });
     expect(reply.items.map((item) => `${item.intent} ${item.status}`)).toEqual(['unknown_symbol missing', 'unanswered unanswered']);
   });
+  it('adds a store entry named by alias only when the question asks what it means (eval drop 2026-12-05: d13, d28)', async () => {
+    const plain = (reply) => reply.items.map((i) => `${i.intent} ${i.symbol} ${i.horizon}`);
+    const two = await withPlan([row('forecast', 'FPT'), row('forecast', 'HPG')]).bot.answer({ user: trader, question: 'Cho mình dải dự báo của FPT với HPG' });
+    expect(plain(two)).toEqual(['forecast FPT t2', 'forecast FPT t5', 'forecast HPG t2', 'forecast HPG t5']);
+    const swing = await withPlan([row('forecast', 'FPT', 'T+2')]).bot.answer({ user: trader, question: 'Biên độ dao động dự kiến của FPT sau 2 phiên' });
+    expect(plain(swing)).toEqual(['forecast FPT t2']);
+    expect(swing.content).not.toMatch(/trần|sàn/);
+    const asked = await withPlan([row('forecast', 'FPT', 'T+2')]).bot.answer({ user: trader, question: 'Dự báo FPT T+2, biên độ dao động là gì?' });
+    expect(asked.items.map((i) => i.intent)).toEqual(['forecast', 'knowledge']);
+  });
+  it('G1 accepts either reading of "biến động" and "trung bình 50 phiên" (eval drop 2026-12-05: d15, d25, d35)', async () => {
+    for (const [question, plan] of [
+      ['5 phiên tới FPT và HPG biến động trong khoảng nào?', [row('forecast', 'FPT', 'T+5'), row('forecast', 'HPG', 'T+5')]],
+      ['FPT có cắt đường trung bình 50 phiên chưa?', [row('indicator', 'FPT')]],
+      ['Dự báo FPT T+2, mức biến động thấp là sao?', [row('forecast', 'FPT', 'T+2')]],
+    ]) {
+      const reply = await withPlan(plan).bot.answer({ user: trader, question });
+      expect(reply.plannerFallback, question).toBeUndefined();
+      expect(reply.engine, question).toBe(`planner:bonsai-test@${PROMPT_VERSION}`);
+    }
+    const dropped = await withPlan([row('forecast', 'FPT', 'T+2')]).bot.answer({ user: trader, question: 'Dự báo FPT T+2 và tin mới FPT' });
+    expect(dropped.plannerFallback).toBe('missing_part');
+  });
   it('does not call the model when the mode is off', async () => {
     const calls = [];
     const bot = createChatAssistant({ ...deps, planner: { mode: 'off', client: { plan: async () => { calls.push(1); return { ok: false }; } } } });

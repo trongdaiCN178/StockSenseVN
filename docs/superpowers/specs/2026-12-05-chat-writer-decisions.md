@@ -78,6 +78,14 @@ làm ở Pha 1; phần 5 là thiết kế Pha 2, **chủ dự án duyệt ngày 
   2. **Chốt G1** (`droppedPart`) báo nhầm model bỏ sót vế rồi trả về luật, luật trả kém hơn: d15 "biến động trong khoảng nào"
      đọc thành giá; d25 "trung bình 50 phiên" đọc thành dự báo; d35 "mức biến động" đọc thành giá.
   Năm câu còn lại (d12, d23, d48, d51, d60) trượt cả hai lần.
+- **Đã sửa** (chủ dự án duyệt "sửa hai lỗi eval và deploy trước", nhánh `fix/chat-eval-regressions`):
+  1. Bài kiến thức theo alias (và thông báo "chưa duyệt" G4) chỉ thêm khi câu hỏi hỏi nghĩa (`DEFINITION`: là gì, là sao,
+     nghĩa là, giải thích…) hoặc bài mang số liệu theo mã/thị trường (RS20, mức 20/50/80, liên ngân hàng…).
+  2. G1 chấp nhận cả hai cách đọc của từ hai nghĩa: "biến động" (giá hoặc mức biến động dự báo), "trung bình N phiên"
+     (chỉ báo, không phải kỳ hạn N phiên); chỉ coi là bỏ sót vế khi kế hoạch không khớp cách đọc nào.
+  Eval sau sửa: **54/60** (d13, d15, d25, d28, d35 đạt); 6 câu còn trượt là 5 câu cũ ở trên và d45 (nhóm kèm lời khuyên,
+  đã trượt ở Pha 1). Câu hỏi lại 12/12. Lưu ý: fixture eval chạy ở ngày 2026-10-08, trước ngày hiệu lực của kho, nên trong
+  eval các bài kho tính là chưa duyệt.
 
 ## 5. Pha 2 — thiết kế (duyệt 2026-12-05 kèm 5.0, chưa code)
 

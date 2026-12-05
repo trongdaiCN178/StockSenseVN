@@ -353,10 +353,14 @@ export function createChatAssistant(deps) {
   }
   // G1: the plan has no part for a data kind the rule clauses find next to a named, known symbol.
   const PLAN_KIND = { forecast: ['forecast'], price: ['price'], news: ['news'], indicator: ['indicator'] };
+  // Words with two readings count as dropped only if the plan fits neither: "biến động" is a price move or the forecast's
+  // volatility ("FPT biến động trong khoảng nào"), "trung bình 50 phiên" an indicator, not a 50-session horizon.
+  const SECOND_READING = [[/\bbien dong\b/g, 'du bao'], [/\btrung binh \d+ (phien|ngay)\b/g, 'trung binh']];
   function droppedPart(items, norm, known) {
     const named = resolveSymbols({ text: norm.toUpperCase(), contextSymbol: null, known }).symbols;
-    return splitClauses(norm, { symbols: named }).some((clause) => clause.kinds.some((kind) => !items.some((item) => item.symbol === clause.symbol
-      && (PLAN_KIND[kind].includes(item.intent) || ['clarify', 'unsupported'].includes(item.intent) || (kind === 'indicator' && item.intent === 'indicator')))));
+    const drops = (text) => splitClauses(text, { symbols: named }).some((clause) => clause.kinds.some((kind) => !items.some((item) => item.symbol === clause.symbol
+      && (PLAN_KIND[kind].includes(item.intent) || ['clarify', 'unsupported'].includes(item.intent)))));
+    return drops(norm) && drops(SECOND_READING.reduce((text, [re, to]) => text.replace(re, to), norm));
   }
   // G2: a planned FAQ topic counts only when one of its keywords is in the question.
   const faqGrounded = (topic, norm) => { const entry = FAQ.find((e) => e.id === topic); return Boolean(entry && new RegExp(entry.pattern.source).test(norm)); };
@@ -610,10 +614,17 @@ export function createChatAssistant(deps) {
       }
     }
     // A store entry the question names by alias but the plan has no part for ("mức 50%" next to a forecast) is added, so
-    // the model cannot drop it; with the plan's symbols when the entry has per-symbol data.
-    if (!knownAdded && (await knowledgeFor())) addKnowledge();
-    // G4: an entry the question names by alias that has no approved text and no part above: say so rather than drop it.
-    else if (!knownAdded && !leftAdded && notApprovedTopic(text) && !faqTopics.has(notApprovedTopic(text))) parts.push(notApproved(result));
+    // the model cannot drop it; with the plan's symbols when the entry has per-symbol data. Only when the question asks
+    // what it means or the entry carries data: "dải dự báo của VNM" or "biên độ dao động dự kiến của MWG" (also the
+    // trần/sàn alias) ask for the forecast, not for the definition.
+    const asksMeaning = DEFINITION.test(norm);
+    if (!knownAdded && (await knowledgeFor()) && (asksMeaning || known.items.some((item) => item.intent === 'knowledge_data'))) addKnowledge();
+    // G4: an entry the question names by alias that has no approved text and no part above: say so rather than drop it
+    // (same condition: asked what it means, or per-symbol data).
+    else if (!knownAdded && !leftAdded) {
+      const pending = notApprovedTopic(text);
+      if (pending && !faqTopics.has(pending) && (asksMeaning || RUNTIME[pending]?.needs)) parts.push(notApproved(result));
+    }
     const lead = parts.find((part) => !['clarify', 'unanswered', 'unknown_symbol'].includes(part.intent)) ?? parts[0];
     return { ...lead, content: parts.map((part) => part.content).join('\n\n'), citations: parts.flatMap((part) => part.citations), items: parts.flatMap(itemsOf), adviceRefused };
   }
