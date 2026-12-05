@@ -18,7 +18,8 @@ export function createChatRepository(pool) {
     async listSessions(userId) {
       const { rows } = await pool.query(`SELECT s.id::text, s.title, s.created_at, s.updated_at,
         count(m.id)::integer AS message_count
-        FROM chat_sessions s LEFT JOIN chat_messages m ON m.session_id=s.id AND m.user_id=s.user_id AND m.content IS NOT NULL AND m.${KEPT}
+        -- Questions answered: one metadata row per answer, with or without text (no text is stored since 2026-12-04).
+        FROM chat_sessions s LEFT JOIN chat_messages m ON m.session_id=s.id AND m.user_id=s.user_id AND m.role='assistant' AND m.${KEPT}
         WHERE s.user_id=$1 AND s.updated_at > now() - interval '${CHAT_TTL_DAYS} days' GROUP BY s.id ORDER BY s.updated_at DESC, s.id DESC`, [userId]);
       return { items: rows };
     },
