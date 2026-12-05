@@ -1,7 +1,7 @@
 // Scores one answer (or one raw plan) against the parts labelled for a question. Pure, no I/O.
 // A part is intent|symbol|horizon in the vocabulary of answer items; a forecast without a horizon means T+2 and T+5.
 const NO_SYMBOL = new Set(['faq', 'forecast_explanation', 'unanswered', 'advice_request']);
-const ALIASES = { glossary: 'faq', forecast_reason: 'forecast_explanation', indicator: 'technical', advice: 'advice_request', unsupported: 'unanswered' };
+const ALIASES = { glossary: 'faq', forecast_reason: 'forecast_explanation', indicator: 'technical', advice: 'advice_request', unsupported: 'unanswered', rule_question: 'unanswered', general_question: 'unanswered' };
 const keyOf = ({ intent, symbol = null, horizon = null }) => {
   const name = ALIASES[intent] ?? intent;
   return `${name}|${NO_SYMBOL.has(name) ? '' : symbol ?? ''}|${horizon ?? ''}`;

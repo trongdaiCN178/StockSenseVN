@@ -11,9 +11,9 @@ describe('validateQueryPlan: the backend checks every plan before it runs', () =
     const result = check([item('forecast', 'FPT', 'T+2'), item('forecast', 'HPG', 'T+5'), item('forecast_explanation', null, null, { targets: [0, 1] })], REGRESSION);
     expect(result.ok).toBe(true);
     expect(result.items).toEqual([
-      { intent: 'forecast', symbol: 'FPT', horizon: 't2', targets: [], topic: null, known: true },
-      { intent: 'forecast', symbol: 'HPG', horizon: 't5', targets: [], topic: null, known: true },
-      { intent: 'forecast_explanation', symbol: null, horizon: null, targets: [0, 1], topic: null, known: true },
+      { intent: 'forecast', symbol: 'FPT', horizon: 't2', targets: [], topic: null, known: true, category: 'market_data' },
+      { intent: 'forecast', symbol: 'HPG', horizon: 't5', targets: [], topic: null, known: true, category: 'market_data' },
+      { intent: 'forecast_explanation', symbol: null, horizon: null, targets: [0, 1], topic: null, known: true, category: 'market_data' },
     ]);
   });
   it('rejects a symbol the question does not name (the model must not add symbols)', () => {
@@ -87,5 +87,25 @@ describe('follow-ups: the last turns of the tab (owner decision 2026-12-05)', ()
     expect(withTurns([item('forecast', 'FPT', 'T+5')], 'còn HPG thì sao?')).toEqual({ ok: false, reason: 'unfounded_symbol' });
     expect(withTurns([item('forecast', 'HPG', 'T+5')], 'còn HPG thì sao?').ok).toBe(true);
     expect(withTurns([item('forecast', 'GAS', 'T+5')], 'thế T+2?')).toEqual({ ok: false, reason: 'unfounded_symbol' });
+  });
+});
+
+describe('plan-v2: rule and general questions, standalone_question for the writer', () => {
+  const v2 = (items, standalone, question) => validateQueryPlan(JSON.stringify({ items, standalone_question: standalone }), { question, known });
+  it('labels each part with its router category', () => {
+    const result = v2([item('general_question'), item('rule_question'), item('advice', 'FPT'), item('price', 'FPT'), item('unsupported')], 'Lãi kép là gì?', 'Lãi kép, giá trần, có nên mua FPT, giá FPT, thời tiết');
+    expect(result.items.map((i) => i.category)).toEqual(['general_finance_open', 'vn_trading_rule', 'investment_advice', 'market_data', 'unsupported']);
+    expect(result.standaloneQuestion).toBe('Lãi kép là gì?');
+  });
+  it('takes standalone_question as null when absent or blank, and rejects one past 500 characters', () => {
+    expect(check([item('general_question')], 'Lãi kép là gì?').standaloneQuestion).toBeNull();
+    expect(v2([item('general_question')], '  ', 'Lãi kép là gì?').standaloneQuestion).toBeNull();
+    expect(v2([item('general_question')], 'x'.repeat(501), 'Lãi kép là gì?')).toEqual({ ok: false, reason: 'schema' });
+    expect(v2([item('general_question')], 7, 'Lãi kép là gì?')).toEqual({ ok: false, reason: 'schema' });
+  });
+  it('asks the model for both new intents and the standalone question', () => {
+    const system = buildMessages({ question: 'x' })[0].content;
+    for (const word of ['rule_question', 'general_question', 'standalone_question']) expect(system).toContain(word);
+    expect(PLAN_SCHEMA.schema.required).toEqual(['items', 'standalone_question']);
   });
 });

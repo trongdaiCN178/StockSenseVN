@@ -22,6 +22,9 @@ const cases = [
   ['dải 80% nghĩa là gì?', [T('Dự báo FPT T+5?', ['forecast', 'FPT', 't5'])], ['faq||']],
   ['còn HPG và SSI thì sao', [T('Dự báo FPT T+2 và T+5', ['forecast', 'FPT', 't2'], ['forecast', 'FPT', 't5'])], ['forecast|HPG|t2', 'forecast|HPG|t5', 'forecast|SSI|t2', 'forecast|SSI|t5']],
   ['thế còn tuần sau?', [T('Dự báo FPT T+2?', ['forecast', 'FPT', 't2'])], ['forecast|FPT|t5']],
+  // plan-v2: a general follow-up gets a standalone question naming the new concept (printed for reading, not scored).
+  ['còn lãi đơn thì sao?', [T('Lãi kép là gì?', ['general_finance_open'])], ['general_question||']],
+  ['thế nó có rủi ro gì?', [T('Quỹ ETF là gì?', ['general_finance_open'])], ['general_question||']],
 ];
 let pass = 0;
 for (const [question, previousTurns, expected] of cases) {
@@ -31,7 +34,7 @@ for (const [question, previousTurns, expected] of cases) {
   // Advice: with or without the symbol of the earlier turn (the advice part names no symbol in answers).
   const ok = expected[0].startsWith('advice|') ? got.length === 1 && expected.includes(got[0]) : expected.length === got.length && expected.every((e) => got.includes(e));
   pass += ok;
-  console.log(`${ok ? 'OK  ' : 'MISS'} ${question.padEnd(26)} → ${got.join(' ; ')}  (${Math.round(r.inferenceMs)} ms)`);
+  console.log(`${ok ? 'OK  ' : 'MISS'} ${question.padEnd(26)} → ${got.join(' ; ')}${v.standaloneQuestion ? ` | ${JSON.stringify(v.standaloneQuestion)}` : ''}  (${Math.round(r.inferenceMs)} ms)`);
 }
 console.log(`${pass}/${cases.length}`);
 process.exitCode = pass === cases.length ? 0 : 1;

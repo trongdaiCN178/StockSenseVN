@@ -745,6 +745,16 @@ describe('planner, primary mode: the model plans, the backend checks and answers
     const dropped = await withPlan([row('forecast', 'FPT', 'T+2')]).bot.answer({ user: trader, question: 'Dự báo FPT T+2 và tin mới FPT' });
     expect(dropped.plannerFallback).toBe('missing_part');
   });
+  it('treats rule and general questions like unsupported while the writer is off (plan-v2)', async () => {
+    for (const question of ['Dự báo FPT T+2, lãi kép là gì?', 'Lãi kép là gì?']) {
+      const named = question.includes('FPT') ? [row('forecast', 'FPT', 'T+2')] : [];
+      const before = await withPlan([...named, row('unsupported')]).bot.answer({ user: trader, question });
+      for (const intent of ['general_question', 'rule_question']) {
+        const after = await withPlan([...named, row(intent)]).bot.answer({ user: trader, question });
+        expect({ ...after, engine: null }, `${question} ${intent}`).toEqual({ ...before, engine: null });
+      }
+    }
+  });
   it('does not call the model when the mode is off', async () => {
     const calls = [];
     const bot = createChatAssistant({ ...deps, planner: { mode: 'off', client: { plan: async () => { calls.push(1); return { ok: false }; } } } });
