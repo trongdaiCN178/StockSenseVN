@@ -14,7 +14,7 @@ import { answerTradingDay, isTradingDayQuestion } from './trading-day.js';
 import { newsLink } from './news-links.js';
 import { NOT_SYMBOL_DATA, splitClauses } from './clauses.js';
 import { withBudget } from './budget.js';
-import { PLAN_VERSION, PROMPT_VERSION, validateQueryPlan } from './planner/plan.js';
+import { HISTORY_VERSION, PLAN_VERSION, PROMPT_VERSION, validateQueryPlan } from './planner/plan.js';
 import { FAQ } from './faq.js';
 import { createCoverageIndex, createKnowledge, legacyGlossary } from '../knowledge/index.js';
 import { calculateRiskReward } from '@stocksense/core/calc';
@@ -191,8 +191,18 @@ const ASK_WHAT = (symbol) => `Bạn muốn xem gì về ${symbol}: giá, dự b�
 // the templates and this line refuses the advice part. It is added after the output filter, and passes it anyway.
 export const ADVICE_PART_REFUSAL = 'Mình không đưa khuyến nghị mua/bán, lệnh hay giá mục tiêu, nên không trả lời phần xin tư vấn trong câu hỏi. '
   + 'Dữ liệu ở trên chỉ để tham khảo, không phải tư vấn đầu tư.';
-// The advice words are taken out of the question before the lookup is routed, so they are not read as an unanswered part.
-const stripAdvice = (norm) => ORDER_PATTERNS.reduce((rest, pattern) => rest.replace(new RegExp(pattern.source, 'g'), ' '), norm).replace(/\s+/g, ' ').trim();
+// The advice part is taken out of the question before the lookup is routed, so it is not read as an unanswered part: a
+// clause asking for advice is dropped ("gia fpt, co nen vao lenh khong"), unless it also carries lookup words; then only
+// the advice phrases go ("fpt voi hpg ma nao dang mua hon o t+5").
+const CLAUSE = /,|;|\?|\.|(?<![a-z0-9])(?:va|con|nhung)(?![a-z0-9])/;
+const asksLookup = (norm) => FORECAST.test(norm) || BAND_OR_SESSIONS.test(norm) || SYMBOL_DATA.test(norm.replace(ADVICE_PRICE, ' ').replace(NOT_SYMBOL_DATA, ' '));
+function stripAdvice(norm) {
+  return norm.split(CLAUSE).map((clause) => {
+    if (!ORDER_PATTERNS.some((pattern) => pattern.test(clause))) return clause;
+    const rest = ORDER_PATTERNS.reduce((left, pattern) => left.replace(new RegExp(pattern.source, 'g'), ' '), clause);
+    return asksLookup(rest) ? rest : '';
+  }).map((clause) => clause.trim()).filter(Boolean).join(', ');
+}
 function refuseAdvicePart(reply, refused) {
   if (!refused || reply.status === 'blocked') return reply;
   return { ...reply, content: `${reply.content}\n\n${ADVICE_PART_REFUSAL}`,
@@ -201,6 +211,7 @@ function refuseAdvicePart(reply, refused) {
 // shortcut: only an upper-case ticker marks the lookup part; a lower-case one gets the plain refusal. Use resolveSymbols if that matters.
 const TICKER_LIKE = /(?<![\p{L}\p{N}])[A-Z0-9]{3}(?![\p{L}\p{N}])/u;
 const ADVICE_PRICE = /\b(gia muc tieu|diem mua|diem ban|gia mua|gia ban)\b/g;
+const BAND_OR_SESSIONS = /\bdai\b(?! han)|\b\d+ phien\b/;
 const UNANSWERED = 'Câu hỏi còn phần mình chưa xử lý được; mình chỉ trả lời phần dữ liệu ở trên.';
 const KIND_INTENT = { forecast: 'forecast', news: 'news', indicator: 'technical', price: 'price' };
 const KIND_LABEL = { forecast: 'dự báo', news: 'tin tức', indicator: 'chỉ báo kỹ thuật', price: 'giá' };
@@ -353,7 +364,8 @@ export function createChatAssistant(deps) {
   // to a forecast ("FPT T+5, mức biến động là gì") stays with the forecast route.
   const symbolData = (hits) => hits.some((hit) => RUNTIME[hit.id]?.needs === 'symbol');
 
-  async function answer({ user, question, contextSymbol = null, requestId = null }) {
+  // previousTurns: the tab's last turns (repository.validatePreviousTurns), for the planner only; the rules never read them.
+  async function answer({ user, question, contextSymbol = null, previousTurns = [], requestId = null }) {
     const text = String(question ?? '').trim();
     let norm = normalize(text);
     let adviceRefused = false;
@@ -364,7 +376,8 @@ export function createChatAssistant(deps) {
     }
     if (ORDER_PATTERNS.some((pattern) => pattern.test(norm))) {
       // Spec 2026-11-30 §3 (revised 2026-12-05): advice alone is refused; advice next to a lookup gets the lookup and a closing refusal.
-      const mixed = TICKER_LIKE.test(text) && (FORECAST.test(norm) || SYMBOL_DATA.test(norm.replace(ADVICE_PRICE, ' ').replace(NOT_SYMBOL_DATA, ' ')));
+      // A lookup: data words ("dải FPT sau 5 phiên" counts) next to a ticker, written in capitals or a tracked one in lower case ("gia vnm").
+      const mixed = asksLookup(norm) && (TICKER_LIKE.test(text) || resolveSymbols({ text, contextSymbol: null, known: (await symbols()).set }).symbols.length > 0);
       if (!mixed) return withItems(result('advice_request', REFUSAL, [], { status: 'blocked', filterResult: 'input_blocked', items: [{ intent: 'advice_request', status: 'refused', reasonCode: null }] }));
       adviceRefused = true;
       norm = stripAdvice(norm);
@@ -377,13 +390,14 @@ export function createChatAssistant(deps) {
     let plannerFallback = null;
     // Hit-rate questions stay with the rules: the plan schema has no intent for the forecast history.
     if (deps.planner?.mode === 'primary' && !isPersonal(norm) && !HISTORY.test(norm) && !COMPANY.test(norm) && !HOW_TO_PLAN.test(norm)) {
-      const planned = await deps.planner.client.plan({ question: text, contextSymbol, priority: 'primary' });
-      const checked = planned.ok ? validateQueryPlan(planned.raw, { question: text, contextSymbol, known: set }) : planned;
+      const planned = await deps.planner.client.plan({ question: text, contextSymbol, previousTurns, priority: 'primary' });
+      const checked = planned.ok ? validateQueryPlan(planned.raw, { question: text, contextSymbol, known: set, previousTurns }) : planned;
+      const engine = `planner:${deps.planner.model}@${PROMPT_VERSION}${previousTurns.length ? `+${HISTORY_VERSION}` : ''}`;
       // G1: a data part the rules find next to a named symbol (a forecast for "FPT T+2", a price, news, an indicator)
       // that the plan has no part for: the model dropped it, so the rules answer the whole question.
       const dropped = checked.ok && droppedPart(checked.items, norm, set);
       if (checked.ok && usefulPlan(checked.items) && !dropped) {
-        const reply = await executePlan(checked.items, { norm, text, requestId, result: (intent, content, citations, extra) => result(intent, content, citations, { engine: `planner:${deps.planner.model}@${PROMPT_VERSION}`, ...extra }) });
+        const reply = await executePlan(checked.items, { norm, text, requestId, result: (intent, content, citations, extra) => result(intent, content, citations, { engine, ...extra }) });
         return withItems(refuseAdvicePart(filterOutput(reply), adviceRefused || reply.adviceRefused));
       }
       plannerFallback = !checked.ok ? checked.reason : dropped ? 'missing_part' : 'no_symbol_plan';
@@ -457,17 +471,17 @@ export function createChatAssistant(deps) {
           : result('no_data', `${NO_DATA} Mình chỉ trả lời về giá, dự báo, tin tức của ${board.items.length} mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ "hướng dẫn" để xem ví dụ câu hỏi.`);
     }
     const final = withItems(refuseAdvicePart(filterOutput(plannerFallback ? { ...outcome, plannerFallback } : outcome), adviceRefused));
-    if (deps.planner?.mode === 'shadow' && !isPersonal(norm)) shadowPlan({ text, contextSymbol, known: set, baseline: final.items, requestId });
+    if (deps.planner?.mode === 'shadow' && !isPersonal(norm)) shadowPlan({ text, contextSymbol, previousTurns, known: set, baseline: final.items, requestId });
     return final;
   }
 
   // Shadow mode: never awaited and never queued (the client refuses shadow work when no slot is free). Logs metadata only.
-  function shadowPlan({ text, contextSymbol, known, baseline, requestId }) {
+  function shadowPlan({ text, contextSymbol, previousTurns, known, baseline, requestId }) {
     const log = (group, planned) => deps.plannerLog?.({ mode: 'shadow', requestId, model: deps.planner.model, promptVersion: PROMPT_VERSION,
       planVersion: PLAN_VERSION, group, reason: planned.reason ?? null, waitMs: Math.round(planned.waitMs ?? 0), inferenceMs: Math.round(planned.inferenceMs ?? 0) });
-    deps.planner.client.plan({ question: text, contextSymbol, priority: 'shadow' }).then((planned) => {
+    deps.planner.client.plan({ question: text, contextSymbol, previousTurns, priority: 'shadow' }).then((planned) => {
       if (!planned.ok) return log(SHADOW_FAILURE[planned.reason] ?? 'error', planned);
-      const checked = validateQueryPlan(planned.raw, { question: text, contextSymbol, known });
+      const checked = validateQueryPlan(planned.raw, { question: text, contextSymbol, known, previousTurns });
       return checked.ok ? log(compareToBaseline(checked.items, baseline), planned) : log('invalid_plan', { ...planned, reason: checked.reason });
     }).catch(() => {});
   }

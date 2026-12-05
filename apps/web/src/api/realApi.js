@@ -98,7 +98,7 @@ export const realApi = {
     createSession: (title = 'Cuộc trò chuyện mới') => request('/chat/sessions', { method: 'POST', body: JSON.stringify({ title }) }),
     messages: (sessionId, limit = 100) => request(`/chat/sessions/${encodeURIComponent(sessionId)}/messages?limit=${limit}`),
     // clientMessageId: one per press of Send, reused when the same question is sent again after a failure.
-    sendMessage: (sessionId, content, contextSymbol = null, clientMessageId = null) => request(`/chat/sessions/${encodeURIComponent(sessionId)}/messages`, { method: 'POST', body: JSON.stringify({ content, ...(contextSymbol ? { context: { symbol: contextSymbol } } : {}), ...(clientMessageId ? { clientMessageId } : {}) }) }),
+    sendMessage: (sessionId, content, contextSymbol = null, clientMessageId = null, previousTurns = []) => request(`/chat/sessions/${encodeURIComponent(sessionId)}/messages`, { method: 'POST', body: JSON.stringify({ content, ...(contextSymbol ? { context: { symbol: contextSymbol } } : {}), ...(clientMessageId ? { clientMessageId } : {}), ...(previousTurns.length ? { previousTurns } : {}) }) }),
     deleteSession: (sessionId) => request(`/chat/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),
   },
   notifications: {

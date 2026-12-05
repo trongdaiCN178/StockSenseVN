@@ -76,23 +76,43 @@ Câu: "Bạn có thể hỗ chợ tôi trong vấn đề gì ?"
 Câu: "Tin mới hôm nay?" (không có mã trang)
 {"items":[{"intent":"clarify","symbol":null,"horizon":null,"targets":[],"topic":null}]}`;
 
-export function buildMessages({ question, contextSymbol = null }) {
+// Follow-ups (owner decision 2026-12-05 revising E3): the last turns of the tab go to the planner. Without them the prompt is
+// prompt-v3 byte for byte; with them the rules and the turns below are added, and the engine label says history-v1.
+export const HISTORY_VERSION = 'history-v1';
+const FOLLOW_UP = `
+
+Câu nối tiếp: "Các lượt trước" là câu hỏi cũ và các mục đã trả lời (intent mã kỳ hạn), chỉ để hiểu câu hiện tại.
+- Câu hiện tại đủ ý thì bỏ qua các lượt trước. Không thêm mục cho ý chỉ có ở lượt trước.
+- Câu chỉ nêu mã mới ("còn HPG thì sao?", "HPG thì sao?"): lặp lại intent và kỳ hạn của lượt gần nhất cho mã mới.
+- Câu không nêu mã nhưng nêu kỳ hạn hoặc loại dữ liệu ("thế T+2?", "tin tức thì sao?"), hoặc nói "nó", "mã đó", "mã này": dùng mã của lượt gần nhất; mã này ưu tiên hơn mã của trang.
+- Không lặp lại advice của lượt trước; câu hiện tại xin khuyến nghị thì vẫn là advice.
+Ví dụ: lượt trước "Dự báo FPT T+5?" (forecast FPT T+5); câu "còn HPG thì sao?"
+{"items":[{"intent":"forecast","symbol":"HPG","horizon":"T+5","targets":[],"topic":null}]}`;
+const TURN_HORIZON = { t2: 'T+2', t5: 'T+5' };
+const turnLine = (turn) => `- Câu: ${JSON.stringify(turn.question)} | đã trả lời: ${turn.parts.length
+  ? turn.parts.map((part) => [part.intent, part.symbol, TURN_HORIZON[part.horizon]].filter(Boolean).join(' ')).join('; ') : 'không có mục'}`;
+
+export function buildMessages({ question, contextSymbol = null, previousTurns = [] }) {
+  const turns = previousTurns.length ? `Các lượt trước (cũ → mới):\n${previousTurns.map(turnLine).join('\n')}\n` : '';
   return [
-    { role: 'system', content: SYSTEM },
-    { role: 'user', content: `Mã của trang đang xem: ${contextSymbol ?? 'không có'}\nCâu: ${JSON.stringify(question)}` },
+    { role: 'system', content: previousTurns.length ? SYSTEM + FOLLOW_UP : SYSTEM },
+    { role: 'user', content: `Mã của trang đang xem: ${contextSymbol ?? 'không có'}\n${turns}Câu: ${JSON.stringify(question)}` },
   ];
 }
 
 const named = (question, symbol) => new RegExp(`(?<![\\p{L}\\p{N}])${symbol}(?![\\p{L}\\p{N}])`, 'u').test(String(question).normalize('NFC').toUpperCase());
 
 // → { ok: true, items } with horizons as t2/t5 and `known` per symbol, or { ok: false, reason }.
-export function validateQueryPlan(raw, { question, contextSymbol = null, known }) {
+// A symbol the question does not name is allowed only when the question names none: the page symbol, or one an earlier
+// turn's answer covered (a follow-up such as "thế T+2?").
+export function validateQueryPlan(raw, { question, contextSymbol = null, known, previousTurns = [] }) {
   let plan;
   try { plan = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return { ok: false, reason: 'schema' }; }
   if (!plan || typeof plan !== 'object' || Object.keys(plan).join() !== 'items' || !Array.isArray(plan.items) || !plan.items.length) return { ok: false, reason: 'schema' };
   if (plan.items.length > MAX_ITEMS) return { ok: false, reason: 'too_many_items' };
   const names = resolveSymbols({ text: question, contextSymbol: null, known });
-  const pageAllowed = Boolean(contextSymbol) && !names.symbols.length && !names.unknown.length;
+  const earlier = new Set(previousTurns.flatMap((turn) => turn.parts.map((part) => part.symbol)).filter((symbol) => symbol && known.has(symbol)));
+  const pageAllowed = (Boolean(contextSymbol) || earlier.size > 0) && !names.symbols.length && !names.unknown.length;
   const items = [];
   for (const entry of plan.items) {
     if (!entry || typeof entry !== 'object' || Object.keys(entry).sort().join() !== [...FIELDS].sort().join()) return { ok: false, reason: 'schema' };
@@ -101,7 +121,7 @@ export function validateQueryPlan(raw, { question, contextSymbol = null, known }
       || !targets.every(Number.isInteger) || !(topic === null || FAQ_TOPICS.includes(topic)) || (intent === 'faq') !== (topic !== null)) return { ok: false, reason: 'schema' };
     if (!(entry.symbol === null || (typeof entry.symbol === 'string' && /^[A-Za-z0-9]{3,5}$/.test(entry.symbol)))) return { ok: false, reason: 'schema' };
     const symbol = entry.symbol?.toUpperCase() ?? null;
-    if (symbol && !named(question, symbol) && !(pageAllowed && symbol === contextSymbol)) return { ok: false, reason: 'unfounded_symbol' };
+    if (symbol && !named(question, symbol) && !(pageAllowed && (symbol === contextSymbol || earlier.has(symbol)))) return { ok: false, reason: 'unfounded_symbol' };
     items.push({ intent, symbol, horizon: horizon ? HORIZONS[horizon] : null, targets, topic, known: !symbol || known.has(symbol) });
   }
   for (const [index, entry] of items.entries()) {

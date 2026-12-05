@@ -66,3 +66,26 @@ describe('prompt and schema', () => {
     expect(entry.required.sort()).toEqual(['horizon', 'intent', 'symbol', 'targets', 'topic']);
   });
 });
+
+describe('follow-ups: the last turns of the tab (owner decision 2026-12-05)', () => {
+  const turns = [{ question: 'Dự báo FPT T+5?', parts: [{ intent: 'forecast', symbol: 'FPT', horizon: 't5' }, { intent: 'advice_request', symbol: null, horizon: null }] }];
+  const withTurns = (items, question, previousTurns = turns, contextSymbol = null) => validateQueryPlan(JSON.stringify({ items }), { question, contextSymbol, known, previousTurns });
+  it('without turns the prompt is prompt-v3 unchanged', () => {
+    const [system, user] = buildMessages({ question: 'Dự báo FPT T+5?', contextSymbol: 'FPT' });
+    expect(system.content).not.toContain('Câu nối tiếp');
+    expect(user.content).toBe('Mã của trang đang xem: FPT\nCâu: "Dự báo FPT T+5?"');
+    expect(buildMessages({ question: 'x', previousTurns: [] })).toEqual(buildMessages({ question: 'x' }));
+  });
+  it('with turns the prompt carries the follow-up rules and one line per turn: the question and the parts answered', () => {
+    const [system, user] = buildMessages({ question: 'còn HPG thì sao?', previousTurns: turns });
+    expect(system.content).toContain('Câu nối tiếp');
+    expect(user.content).toBe('Mã của trang đang xem: không có\nCác lượt trước (cũ → mới):\n- Câu: "Dự báo FPT T+5?" | đã trả lời: forecast FPT T+5; advice_request\nCâu: "còn HPG thì sao?"');
+  });
+  it('a symbol of an earlier answer is allowed only when the question names none', () => {
+    expect(withTurns([item('forecast', 'FPT', 'T+2')], 'thế T+2?').ok).toBe(true);
+    expect(withTurns([item('forecast', 'FPT', 'T+2')], 'thế T+2?', [])).toEqual({ ok: false, reason: 'unfounded_symbol' });
+    expect(withTurns([item('forecast', 'FPT', 'T+5')], 'còn HPG thì sao?')).toEqual({ ok: false, reason: 'unfounded_symbol' });
+    expect(withTurns([item('forecast', 'HPG', 'T+5')], 'còn HPG thì sao?').ok).toBe(true);
+    expect(withTurns([item('forecast', 'GAS', 'T+5')], 'thế T+2?')).toEqual({ ok: false, reason: 'unfounded_symbol' });
+  });
+});

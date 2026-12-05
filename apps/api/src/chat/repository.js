@@ -110,13 +110,36 @@ export function validateChatMessage(input) {
   if (typeof content !== 'string' || !content.trim() || content.trim().length > 8000) throw invalid('Message must contain 1 to 8000 characters.');
   const clientMessageId = input.clientMessageId ?? null;
   if (clientMessageId !== null && (typeof clientMessageId !== 'string' || !UUID.test(clientMessageId))) throw invalid('clientMessageId must be a UUID.');
+  const previousTurns = validatePreviousTurns(input.previousTurns, invalid);
   const context = input.context;
-  if (context === undefined) return { content: content.trim(), contextSymbol: null, clientMessageId };
+  if (context === undefined) return { content: content.trim(), contextSymbol: null, clientMessageId, previousTurns };
   if (typeof context !== 'object' || context === null || Object.keys(context).join() !== 'symbol'
       || typeof context.symbol !== 'string' || !/^[A-Z0-9]{3,5}$/.test(context.symbol)) {
     throw invalid('context must be { symbol } with an upper-case symbol.');
   }
-  return { content: content.trim(), contextSymbol: context.symbol, clientMessageId };
+  return { content: content.trim(), contextSymbol: context.symbol, clientMessageId, previousTurns };
+}
+
+// The last turns of this tab's conversation (the client keeps them in sessionStorage), sent so the query planner can read a
+// follow-up ("còn HPG thì sao?"); owner decision 2026-12-05 revising E3. They go to the planner prompt only: never stored,
+// logged or hashed. Each turn is the question and the parts its answer covered, not the answer text.
+export const MAX_PREVIOUS_TURNS = 4;
+const TURN_PART_KEYS = 'horizon,intent,symbol';
+function validatePreviousTurns(turns, invalid) {
+  if (turns === undefined) return [];
+  const message = `previousTurns must be at most ${MAX_PREVIOUS_TURNS} of { question, parts: [{ intent, symbol, horizon }] }.`;
+  if (!Array.isArray(turns) || turns.length > MAX_PREVIOUS_TURNS) throw invalid(message);
+  return turns.map((turn) => {
+    if (!turn || typeof turn !== 'object' || Object.keys(turn).sort().join() !== 'parts,question' || typeof turn.question !== 'string'
+      || !turn.question.trim() || turn.question.length > 500 || !Array.isArray(turn.parts) || turn.parts.length > 8) throw invalid(message);
+    const parts = turn.parts.map((part) => {
+      if (!part || typeof part !== 'object' || Object.keys(part).sort().join() !== TURN_PART_KEYS || typeof part.intent !== 'string'
+        || !/^[a-z_]{1,40}$/.test(part.intent) || !(part.symbol === null || (typeof part.symbol === 'string' && /^[A-Z0-9]{3,5}$/.test(part.symbol)))
+        || ![null, 't2', 't5'].includes(part.horizon)) throw invalid(message);
+      return { intent: part.intent, symbol: part.symbol, horizon: part.horizon };
+    });
+    return { question: turn.question.trim(), parts };
+  });
 }
 
 export function validateChatSession(input) {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/index.js';
 import { navigate } from '../../app/navigation.js';
 import { Disclaimer, Icon } from '../../app/icons.jsx';
-import { contextFromSearch } from './context.js';
+import { contextFromSearch, previousTurns } from './context.js';
 
 const suggestions = ['Giá FPT hôm nay?', 'Dự báo T+5 của VCB', 'Tin mới về HPG', 'VN-Index hôm nay thế nào?', 'Danh mục của tôi', 'R:R là gì?'];
 // The server keeps no chat text (2026-12-04): this tab keeps the conversation in sessionStorage, so it survives a reload
@@ -85,11 +85,12 @@ export function ChatPage() {
       const same = pending.current?.sessionId === sessionId && pending.current.question === question && pending.current.contextSymbol === contextSymbol;
       // Not crypto.randomUUID(): browsers only provide it on HTTPS or localhost, and the LAN site is plain HTTP.
       if (!same) pending.current = { sessionId, question, contextSymbol, id: '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)) };
-      const sent = await api.chat.sendMessage(sessionId, question, contextSymbol, pending.current.id);
+      const earlier = sessionId === selectedId ? messages : (loadLocal(sessionId) ?? []);
+      const sent = await api.chat.sendMessage(sessionId, question, contextSymbol, pending.current.id, previousTurns(earlier));
       const asked = { id: pending.current.id, role: 'user', content: question, status: 'complete', citations: [], created_at: new Date().toISOString() };
       pending.current = null;
       setDraft('');
-      const next = [...(sessionId === selectedId ? messages : (loadLocal(sessionId) ?? [])), asked, sent.message];
+      const next = [...earlier, asked, sent.message];
       saveLocal(sessionId, next);
       setMessages(next);
       await refreshSessions(sessionId);

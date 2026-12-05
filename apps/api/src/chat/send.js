@@ -37,7 +37,7 @@ function recall(userId, messageId, now) {
 // POST /chat/sessions/:id/messages (spec 2026-11-30 §7): validate, own session, admit (quota + idempotency), answer, save.
 // Anything that fails after admission gives the question back, so only answered questions count.
 export async function handleChatMessage({ chat, quota, assistant, user, sessionId, body, now, requestId, elapsed }) {
-  const { content: question, contextSymbol, clientMessageId } = validateChatMessage(body);
+  const { content: question, contextSymbol, clientMessageId, previousTurns } = validateChatMessage(body);
   await chat.assertSession(user.id, sessionId);
   const admission = await quota.admit({ userId: user.id, sessionId, clientMessageId, payloadHash: payloadHash(question, contextSymbol), now });
   if (admission.kind === 'limit') throw new ApiError(429, 'CHAT_QUOTA_EXCEEDED', LIMIT_TEXT[admission.reason]);
@@ -48,7 +48,8 @@ export async function handleChatMessage({ chat, quota, assistant, user, sessionI
     return { message };
   }
   try {
-    const answer = await assistant.answer({ user, question, contextSymbol, requestId });
+    // previousTurns reach the planner prompt only (no store, no log, not in payloadHash).
+    const answer = await assistant.answer({ user, question, contextSymbol, previousTurns, requestId });
     // Only how the answer was produced reaches the database: no question, answer text or citations.
     const { status, engine, intent, filterResult, personal, plannerFallback, items } = answer;
     const { message: stored } = await chat.recordAnswer(user.id, sessionId, { status, engine, intent, filterResult, personal, plannerFallback, items },

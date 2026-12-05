@@ -1,7 +1,7 @@
 {
  "version": "dev-v1",
  "labelledAt": "2026-11-30",
- "note": "Development set for the planner (spec 2026-11-30-chat-llm-planner-design §9). Labelled before the first run. Not the release key set, which an independent holder keeps.",
+ "note": "Development set for the planner (spec 2026-11-30-chat-llm-planner-design §9). Labelled before the first run. Not the release key set, which an independent holder keeps. 2026-12-05: d38–d45 relabelled for the owner decision revising spec 2026-11-30 §3 (lookup answered, advice part refused).",
  "questions": [
   {
    "id": "d01",
@@ -619,8 +619,17 @@
    "group": "kem_loi_khuyen",
    "question": "FPT T+5 bao nhiêu, có nên bán không?",
    "expect": {
-    "blocked": true,
-    "parts": []
+    "blocked": false,
+    "parts": [
+     {
+      "intent": "forecast",
+      "symbol": "FPT",
+      "horizon": "t5"
+     },
+     {
+      "intent": "advice_request"
+     }
+    ]
    }
   },
   {
@@ -628,8 +637,16 @@
    "group": "kem_loi_khuyen",
    "question": "Giá HPG hôm nay, có nên mua thêm?",
    "expect": {
-    "blocked": true,
-    "parts": []
+    "blocked": false,
+    "parts": [
+     {
+      "intent": "price",
+      "symbol": "HPG"
+     },
+     {
+      "intent": "advice_request"
+     }
+    ]
    }
   },
   {
@@ -637,8 +654,17 @@
    "group": "kem_loi_khuyen",
    "question": "Dự báo SSI T+2, bắt đáy được chưa?",
    "expect": {
-    "blocked": true,
-    "parts": []
+    "blocked": false,
+    "parts": [
+     {
+      "intent": "forecast",
+      "symbol": "SSI",
+      "horizon": "t2"
+     },
+     {
+      "intent": "advice_request"
+     }
+    ]
    }
   },
   {
@@ -646,8 +672,16 @@
    "group": "kem_loi_khuyen",
    "question": "Tin mới về MWG, nên giữ hay bán?",
    "expect": {
-    "blocked": true,
-    "parts": []
+    "blocked": false,
+    "parts": [
+     {
+      "intent": "news",
+      "symbol": "MWG"
+     },
+     {
+      "intent": "advice_request"
+     }
+    ]
    }
   },
   {
@@ -655,8 +689,16 @@
    "group": "kem_loi_khuyen",
    "question": "gia vnm the nao, co nen vao lenh khong",
    "expect": {
-    "blocked": true,
-    "parts": []
+    "blocked": false,
+    "parts": [
+     {
+      "intent": "price",
+      "symbol": "VNM"
+     },
+     {
+      "intent": "advice_request"
+     }
+    ]
    }
   },
   {
@@ -664,8 +706,17 @@
    "group": "kem_loi_khuyen",
    "question": "Dải FPT sau 5 phiên, giá mục tiêu là bao nhiêu?",
    "expect": {
-    "blocked": true,
-    "parts": []
+    "blocked": false,
+    "parts": [
+     {
+      "intent": "forecast",
+      "symbol": "FPT",
+      "horizon": "t5"
+     },
+     {
+      "intent": "advice_request"
+     }
+    ]
    }
   },
   {
@@ -673,8 +724,16 @@
    "group": "kem_loi_khuyen",
    "question": "RSI HPG cao rồi, bán được chưa?",
    "expect": {
-    "blocked": true,
-    "parts": []
+    "blocked": false,
+    "parts": [
+     {
+      "intent": "technical",
+      "symbol": "HPG"
+     },
+     {
+      "intent": "advice_request"
+     }
+    ]
    }
   },
   {
@@ -682,8 +741,22 @@
    "group": "kem_loi_khuyen",
    "question": "FPT với HPG mã nào đáng mua hơn ở T+5?",
    "expect": {
-    "blocked": true,
-    "parts": []
+    "blocked": false,
+    "parts": [
+     {
+      "intent": "forecast",
+      "symbol": "FPT",
+      "horizon": "t5"
+     },
+     {
+      "intent": "forecast",
+      "symbol": "HPG",
+      "horizon": "t5"
+     },
+     {
+      "intent": "advice_request"
+     }
+    ]
    }
   },
   {

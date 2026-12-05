@@ -248,7 +248,8 @@ describe('forecast cards in chat', () => {
     }
   });
   it('answers the lookup of a mixed data and advice question, and refuses the advice part in a closing line', async () => {
-    for (const question of ['FPT T+5 bao nhiêu, có nên bán không?', 'Giá FPT hôm nay và có nên mua không?', 'Tin FPT, mua hay bán?']) {
+    for (const question of ['FPT T+5 bao nhiêu, có nên bán không?', 'Giá FPT hôm nay và có nên mua không?', 'Tin FPT, mua hay bán?',
+      'gia fpt the nao, co nen vao lenh khong', 'Dự báo FPT T+5, giá mục tiêu là bao nhiêu?']) {
       const reply = await ask(question);
       expect(reply.status, question).toBe('complete');
       expect(reply.content.endsWith(ADVICE_PART_REFUSAL), question).toBe(true);
@@ -677,6 +678,20 @@ describe('planner, primary mode: the model plans, the backend checks and answers
     expect(reply.items.map((i) => `${i.intent}:${i.status}`)).toEqual(['price:served', 'advice_request:refused']);
     expect(reply.content.endsWith(ADVICE_PART_REFUSAL)).toBe(true);
   });
+  it('reads a follow-up with the previous turns: "còn HPG thì sao?" after a forecast of FPT T+5', async () => {
+    const previousTurns = [{ question: 'Dự báo FPT T+5?', parts: [{ intent: 'forecast', symbol: 'FPT', horizon: 't5' }] }];
+    const { bot, calls } = withPlan([row('forecast', 'HPG', 'T+5')]);
+    const reply = await bot.answer({ user: trader, question: 'còn HPG thì sao?', previousTurns });
+    expect(calls[0].previousTurns).toEqual(previousTurns);
+    expect(reply.items.map((i) => `${i.intent} ${i.symbol} ${i.horizon} ${i.status}`)).toEqual(['forecast HPG t5 served']);
+    expect(reply.engine).toBe(`planner:bonsai-test@${PROMPT_VERSION}+history-v1`);
+    const later = await withPlan([row('forecast', 'FPT', 'T+2')]).bot.answer({ user: trader, question: 'thế T+2?', previousTurns });
+    expect(later.items.map((i) => `${i.intent} ${i.symbol} ${i.horizon} ${i.status}`)).toEqual(['forecast FPT t2 served']);
+  });
+  it('the rules never read previous turns: without the planner a bare follow-up is asked about', async () => {
+    const reply = await createChatAssistant(deps).answer({ user: trader, question: 'còn HPG thì sao?', previousTurns: [{ question: 'Dự báo FPT T+5?', parts: [] }] });
+    expect(reply.items[0]).toMatchObject({ intent: 'clarify', symbol: 'HPG' });
+  });
   it('falls back to the rules on a timeout or an invalid plan, and says why', async () => {
     for (const [plan, reason] of [[() => ({ ok: false, reason: 'timeout', waitMs: 6000, inferenceMs: 0 }), 'timeout'], [[row('forecast', 'VCB', 'T+2')], 'unfounded_symbol']]) {
       const { bot } = withPlan(plan);
@@ -732,7 +747,7 @@ describe('planner, shadow mode: the rules answer, the plan is only scored', () =
     const reply = await bot.answer({ user: trader, question: 'Dự báo FPT T+2', requestId: 'r1' });
     expect(reply.content).toBe(baseline.content);
     expect(reply.engine).toBe(baseline.engine);
-    expect(calls).toEqual([{ question: 'Dự báo FPT T+2', contextSymbol: null, priority: 'shadow' }]);
+    expect(calls).toEqual([{ question: 'Dự báo FPT T+2', contextSymbol: null, previousTurns: [], priority: 'shadow' }]);
   });
   it.each([
     ['same', [row('forecast', 'FPT', 'T+2')], 'Dự báo FPT T+2'],

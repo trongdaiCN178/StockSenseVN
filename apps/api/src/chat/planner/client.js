@@ -24,7 +24,7 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
     });
   };
 
-  async function plan({ question, contextSymbol = null, priority = 'primary' }) {
+  async function plan({ question, contextSymbol = null, previousTurns = [], priority = 'primary' }) {
     const start = now();
     const deadline = start + budgetMs;
     const slot = await acquire(priority, deadline);
@@ -35,7 +35,7 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
     const request = Promise.resolve().then(() => fetch(`${baseUrl}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-      body: JSON.stringify({ model, messages: buildMessages({ question, contextSymbol }), stream: false, temperature: 0,
+      body: JSON.stringify({ model, messages: buildMessages({ question, contextSymbol, previousTurns }), stream: false, temperature: 0,
         max_tokens: 600, reasoning_effort: 'none', response_format: { type: 'json_schema', json_schema: PLAN_SCHEMA } }),
       signal: controller.signal,
     })).then(async (response) => {

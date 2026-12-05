@@ -36,6 +36,11 @@ describe('handleChatMessage: validate, own session, admit, answer, save, complet
     expect(JSON.stringify(saved)).not.toContain('Câu trả lời A');
     expect(saved[0].length).toBe(4); // userId, sessionId, reply metadata source, meta
   });
+  it('passes previous turns to the assistant only: never to the repository', async () => {
+    const { run, saved } = harness();
+    await run({ content: 'còn HPG thì sao?', clientMessageId: CLIENT, previousTurns: [{ question: 'Tài khoản 0123456789, dự báo FPT?', parts: [] }] });
+    expect(JSON.stringify(saved)).not.toContain('0123456789');
+  });
   it('replays a resent answer from process memory, without answering again', async () => {
     const h = harness();
     const first = (await h.run()).message;

@@ -1639,6 +1639,27 @@ components:
           additionalProperties: false
           properties:
             symbol: { type: string, pattern: '^[A-Z0-9]{3,5}$' }
+        previousTurns:
+          type: array
+          maxItems: 4
+          description: Last turns of this tab's conversation (kept client-side), oldest first, so the query planner can read a follow-up. Sent to the planner prompt only; never stored, logged or part of the resend comparison.
+          items:
+            type: object
+            required: [question, parts]
+            additionalProperties: false
+            properties:
+              question: { type: string, minLength: 1, maxLength: 500 }
+              parts:
+                type: array
+                maxItems: 8
+                items:
+                  type: object
+                  required: [intent, symbol, horizon]
+                  additionalProperties: false
+                  properties:
+                    intent: { type: string, pattern: '^[a-z_]{1,40}$' }
+                    symbol: { type: string, pattern: '^[A-Z0-9]{3,5}$', nullable: true }
+                    horizon: { type: string, enum: [t2, t5], nullable: true }
     InvestmentProfileInput:
       type: object
       required: [capital_vnd, risk_pct]
