@@ -1,7 +1,7 @@
 // Which symbols and horizons a chat question names.
 
 // Capitalised 3-letter words that are not tickers.
-export const ACRONYMS = new Set(['RSI', 'EMA', 'SMA', 'ROE', 'ROA', 'EPS', 'NAV', 'ROI', 'ETF', 'IPO', 'ESG', 'CEO', 'GDP', 'CPI', 'FDI', 'VND', 'USD', 'HNX', 'API', 'PDF', 'CSV', 'ATM', 'TMCP']);
+export const ACRONYMS = new Set(['RSI', 'EMA', 'SMA', 'ROE', 'ROA', 'EPS', 'NAV', 'ROI', 'ETF', 'IPO', 'ESG', 'CEO', 'GDP', 'CPI', 'FDI', 'VND', 'USD', 'HNX', 'API', 'PDF', 'CSV', 'ATM', 'TMCP', 'DCA', 'NPV', 'IRR', 'FED']);
 
 // Unicode-aware edges: with \b, a Vietnamese letter ends a "word", so "nghĩa" would yield the ticker NGH.
 const TICKER = /(?<![\p{L}\p{N}])[A-Z0-9]{3}(?![\p{L}\p{N}])/gu;

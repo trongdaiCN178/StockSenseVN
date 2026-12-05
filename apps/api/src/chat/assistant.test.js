@@ -784,6 +784,12 @@ describe('planner, primary mode: the model plans, the backend checks and answers
       const before = await withPlan([row('unsupported')]).bot.answer({ user: trader, question: 'Lãi kép là gì?' });
       expect({ ...off, engine: null }).toEqual({ ...before, engine: null });
     });
+    it('keeps a rules-glossary term (R:R) off the writer and reports the gate reason', async () => {
+      const writer = fakeWriter({ ok: true, text: 'R:R là…', ms: 5 });
+      const reply = await withPlan(general('R:R là gì?'), { writer }).bot.answer({ user: trader, question: 'R:R là gì?' });
+      expect(writer.asked).toHaveLength(0);
+      expect(reply.writerGate).toBe('vn_rule');
+    });
     it('keeps a VN-rule question on the knowledge store even when the model calls it general', async () => {
       const writer = fakeWriter({ ok: true, text: 'Giá trần là 107%.', ms: 5 });
       const reply = await withPlan(general('Giá trần là gì?'), { writer }).bot.answer({ user: trader, question: 'Giá trần là gì?' });

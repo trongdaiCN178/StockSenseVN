@@ -383,6 +383,7 @@ export function createChatAssistant(deps) {
 
     const { board, set } = await symbols();
     let plannerFallback = null;
+    let writerGateReason = null; // why the writer did not answer (metadata for the eval; not stored)
     // Hit-rate questions stay with the rules: the plan schema has no intent for the forecast history.
     if (deps.planner?.mode === 'primary' && !isPersonal(norm) && !HISTORY.test(norm) && !COMPANY.test(norm) && !HOW_TO_PLAN.test(norm)) {
       const planned = await deps.planner.client.plan({ question: text, contextSymbol, previousTurns, priority: 'primary' });
@@ -392,8 +393,9 @@ export function createChatAssistant(deps) {
       // with the planner's standalone question; any other plan keeps today's route. A broken store closes the gate.
       if (deps.writer && checked.ok) {
         let gate;
-        try { coverage ??= createCoverageIndex({ content: deps.knowledgeContent }); gate = writerGate({ items: checked.items, text, norm, known: set, coverage }); }
+        try { coverage ??= createCoverageIndex({ content: deps.knowledgeContent }); gate = writerGate({ items: checked.items, text, norm, known: set, coverage, inStore: Boolean(glossaryTerm(norm)) }); }
         catch { gate = { ok: false, reason: 'store_error' }; }
+        writerGateReason = gate.ok ? null : gate.reason;
         if (gate.ok) {
           const written = await deps.writer.write({ question: checked.standaloneQuestion ?? text, known: set });
           const reply = written.ok
@@ -407,7 +409,7 @@ export function createChatAssistant(deps) {
       const dropped = checked.ok && droppedPart(checked.items, norm, set);
       if (checked.ok && usefulPlan(checked.items) && !dropped) {
         const reply = await executePlan(checked.items, { norm, text, requestId, result: (intent, content, citations, extra) => result(intent, content, citations, { engine, ...extra }) });
-        return withItems(refuseAdvicePart(filterOutput(reply), adviceRefused || reply.adviceRefused));
+        return withItems(refuseAdvicePart(filterOutput(writerGateReason ? { ...reply, writerGate: writerGateReason } : reply), adviceRefused || reply.adviceRefused));
       }
       plannerFallback = !checked.ok ? checked.reason : dropped ? 'missing_part' : 'no_symbol_plan';
     }
@@ -479,7 +481,7 @@ export function createChatAssistant(deps) {
         : known ? (pageSymbols.length && known.items.some((item) => item.symbol) ? { ...known, content: `${fromPage(pageSymbols[0])}\n\n${known.content}` } : known)
           : result('no_data', `${NO_DATA} Mình chỉ trả lời về giá, dự báo, tin tức của ${board.items.length} mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ "hướng dẫn" để xem ví dụ câu hỏi.`);
     }
-    const final = withItems(refuseAdvicePart(filterOutput(plannerFallback ? { ...outcome, plannerFallback } : outcome), adviceRefused));
+    const final = withItems(refuseAdvicePart(filterOutput({ ...outcome, ...(plannerFallback && { plannerFallback }), ...(writerGateReason && { writerGate: writerGateReason }) }), adviceRefused));
     if (deps.planner?.mode === 'shadow' && !isPersonal(norm)) shadowPlan({ text, contextSymbol, previousTurns, known: set, baseline: final.items, requestId });
     return final;
   }

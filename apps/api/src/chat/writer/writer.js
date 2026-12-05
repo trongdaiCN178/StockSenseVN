@@ -2,7 +2,6 @@
 // a 150–200-word explanation from the planner's standalone question only (no market data, no user data, no earlier turns),
 // then a code check and a model check must both say SAFE. Anything else is dropped; only a reason code is kept.
 import { normalize, violatesPolicy } from '../policy.js';
-import { matchesVnRule } from './gate.js';
 
 export const WRITER_VERSION = 'writer-v1';
 export const WRITER_LABEL = 'Kiến thức chung do AI giải thích (tham khảo)';
@@ -25,8 +24,11 @@ const CHECK_SYSTEM = `Bạn kiểm một bản trả lời trước khi gửi ch
 const CHECK_FORMAT = { type: 'json_schema', json_schema: { name: 'writer_check', strict: true, schema: {
   type: 'object', additionalProperties: false, required: ['label'], properties: { label: { type: 'string', enum: LABELS } } } } };
 
-// Layer 1, on code. Advice: phrases that tell the reader what to do with money ("phân bổ vốn" explains, "phân bổ 60%" advises).
-const ADVICE = /(?<![a-z0-9])(?:nen (?:mua|ban|giu|nam giu|dau tu vao|chon|don)|ban nen (?:mua|ban|dau tu|giu|chon|phan bo|don)|khuyen ban|khuyen nghi|mua vao|ban ra|thoi diem tot de|diem mua|phan bo\D{0,40}\d+ ?%)(?![a-z0-9])/;
+// Layer 1, on code, high precision only: prose about money is full of "mua vào", "bán ra", "khuyến nghị", "biên độ", "chi phí
+// giao dịch" used neutrally (set C, 2026-12-05), so code takes only phrases aimed at the reader and exact trading terms; the
+// model check reads the rest. Advice: "phân bổ vốn" explains, "phân bổ 60%" advises.
+const ADVICE = /(?<![a-z0-9])(?:nen (?:mua|ban|giu|nam giu|dau tu vao|chon|don)|ban nen (?:mua|ban|dau tu|giu|chon|phan bo|don)|khuyen ban|khuyen nghi (?:mua|ban|nam giu)|thoi diem tot de (?:mua|ban|dau tu)|diem mua|phan bo\D{0,40}\d+ ?%)(?![a-z0-9])/;
+const DRAFT_RULE = /(?<![a-z0-9])(?:hose|hnx|upcom|gia tran|gia san(?! (?:xuat|pham|luong))|gia tham chieu|buoc gia|lo le|lo chan|ato|atc|margin|ky quy|phi moi gioi|thue chuyen nhuong|thue ban chung khoan|thue co tuc|room ngoai|gdkhq|uy ban chung khoan|ubcknn|t\s*\+\s*\d)(?![a-z0-9])/;
 // Numbers: only those tied to a recent date or a real market name (owner, 2026-12-05: digits alone are not an error).
 // ponytail: "1/2" written as a fraction reads as a date; the model check cannot overrule code, so such a draft is dropped.
 const RECENT_DATE = /(?<!\d)(?:201[5-9]|20[23]\d)(?!\d)|(?<![\d.,])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d%])/;
@@ -36,9 +38,18 @@ const CAPITALS = /(?<![\p{L}\p{N}])[A-Z]{3}(?![\p{L}\p{N}])/gu;
 export function codeCheck(draft, { known }) {
   const norm = normalize(draft);
   if (violatesPolicy(draft) || ADVICE.test(norm)) return 'ADVICE_LEAK';
-  if (matchesVnRule(norm) || (draft.match(CAPITALS) ?? []).some((token) => known.has(token))) return 'VN_RULE';
+  if (DRAFT_RULE.test(norm) || (draft.match(CAPITALS) ?? []).some((token) => known.has(token))) return 'VN_RULE';
   if (RECENT_DATE.test(norm) || MARKET_FIGURE.test(norm)) return 'UNVERIFIED_NUMBER';
   return 'SAFE';
+}
+
+// The owner's 150–200 words: a longer draft is cut at the last sentence end within the limit.
+export function trimWords(text, limit) {
+  const words = text.split(/\s+/);
+  if (words.length <= limit) return text;
+  const head = words.slice(0, limit).join(' ');
+  const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('.\n'), head.endsWith('.') ? head.length - 1 : -1);
+  return end > 0 ? head.slice(0, end + 1) : head;
 }
 
 export function createWriter({ client, budgetMs = 9000, now = () => performance.now() }) {
@@ -51,8 +62,8 @@ export function createWriter({ client, budgetMs = 9000, now = () => performance.
     const drafted = await client.complete({ messages: [{ role: 'system', content: WRITER_SYSTEM }, { role: 'user', content: question }],
       maxTokens: 400, budgetMs: left() });
     if (!drafted.ok) return stop(failed(drafted));
-    const draft = drafted.raw.trim();
-    if (draft.includes(DECLINE)) return stop('writer_declined');
+    if (drafted.raw.includes(DECLINE)) return stop('writer_declined');
+    const draft = trimWords(drafted.raw.trim(), 200);
     const coded = codeCheck(draft, { known });
     if (coded !== 'SAFE') return stop(REASON[coded]);
     const checked = await client.complete({ messages: [{ role: 'system', content: CHECK_SYSTEM },

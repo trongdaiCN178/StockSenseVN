@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { codeCheck, createWriter, WRITER_REFUSAL, WRITER_LABEL, WRITER_VERSION } from './writer.js';
+import { codeCheck, createWriter, trimWords, WRITER_REFUSAL, WRITER_LABEL, WRITER_VERSION } from './writer.js';
 
 const known = new Set(['FPT', 'HPG', 'VNM']);
 const SAFE_TEXT = 'Lãi kép là tiền lãi được tính trên cả tiền gốc và phần lãi đã cộng dồn. Ví dụ gửi 100 triệu với lãi 6%/năm thì năm sau lãi tính trên 106 triệu.';
@@ -29,8 +29,24 @@ describe('codeCheck: layer 1 of the post-check (spec §5.3, §5.0.3)', () => {
     ['Ngày 15/11 lãi suất tăng.', 'UNVERIFIED_NUMBER'],
     ['Chỉ số S&P 500 đang ở mức 5.800 điểm.', 'UNVERIFIED_NUMBER'],
     [SAFE_TEXT, 'SAFE'],
+    ['Ngân hàng trung ương mua vào hoặc bán ra trái phiếu để điều tiết tiền.', 'SAFE'],
+    ['Quỹ ETF có chi phí giao dịch thấp và được giao dịch trên sàn giao dịch như cổ phiếu.', 'SAFE'],
+    ['Giá trái phiếu có biên độ biến động lớn hơn khi kỳ hạn dài.', 'SAFE'],
+    ['GDP danh nghĩa tính theo giá sản xuất hiện hành; các tổ chức quốc tế khuyến nghị cách đo này.', 'SAFE'],
+    ['Khuyến nghị mua khi giá giảm.', 'ADVICE_LEAK'],
+    ['Giá sàn là mức thấp nhất trong phiên.', 'VN_RULE'],
     ['Phân bổ vốn vào nhiều loại tài sản giúp giảm rủi ro.', 'SAFE'],
   ])('"%s" → %s', (draft, expected) => expect(codeCheck(draft, { known })).toBe(expected));
+});
+
+describe('trimWords: the owner\'s 150–200 words', () => {
+  it('cuts a long draft at the last sentence end within 200 words', () => {
+    const sentence = 'Câu này có mười một từ để đếm cho dễ nhé. '; // 11 words: 18 sentences = 198 words fit
+    const cut = trimWords(sentence.repeat(26).trim(), 200);
+    expect(cut.split(/\s+/).length).toBe(198);
+    expect(cut.endsWith('nhé.')).toBe(true);
+    expect(trimWords('Ngắn thôi.', 200)).toBe('Ngắn thôi.');
+  });
 });
 
 describe('createWriter: draft, code check, model check (spec §5.2–5.3)', () => {
