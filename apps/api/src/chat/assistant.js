@@ -22,6 +22,8 @@ import { definitionPart, gapPart, renderEvidence, RUNTIME } from '../knowledge/e
 import { planContext } from '../market/session-band.js';
 import { defaultRange } from '../market/nlp-news.js';
 import { normalize, violatesPolicy } from './policy.js';
+import { writerGate } from './writer/gate.js';
+import { WRITER_REFUSAL, WRITER_VERSION } from './writer/writer.js';
 
 export { normalize, violatesPolicy };
 
@@ -386,6 +388,20 @@ export function createChatAssistant(deps) {
       const planned = await deps.planner.client.plan({ question: text, contextSymbol, previousTurns, priority: 'primary' });
       const checked = planned.ok ? validateQueryPlan(planned.raw, { question: text, contextSymbol, known: set, previousTurns }) : planned;
       const engine = `planner:${deps.planner.model}@${PROMPT_VERSION}${previousTurns.length ? `+${HISTORY_VERSION}` : ''}`;
+      // Phase 2 (spec 2026-12-05-chat-writer-decisions §5): a general question that passes the gate goes to the writer,
+      // with the planner's standalone question; any other plan keeps today's route. A broken store closes the gate.
+      if (deps.writer && checked.ok) {
+        let gate;
+        try { coverage ??= createCoverageIndex({ content: deps.knowledgeContent }); gate = writerGate({ items: checked.items, text, norm, known: set, coverage }); }
+        catch { gate = { ok: false, reason: 'store_error' }; }
+        if (gate.ok) {
+          const written = await deps.writer.write({ question: checked.standaloneQuestion ?? text, known: set });
+          const reply = written.ok
+            ? result('general_finance_open', written.text, [], { items: [{ intent: 'general_finance_open', status: 'served' }] })
+            : result('general_finance_open', WRITER_REFUSAL, [], { items: [{ intent: 'general_finance_open', status: 'missing', reasonCode: written.reasonCode }] });
+          return withItems(filterOutput({ ...reply, engine: `writer:${deps.writer.model}@${WRITER_VERSION}` }));
+        }
+      }
       // G1: a data part the rules find next to a named symbol (a forecast for "FPT T+2", a price, news, an indicator)
       // that the plan has no part for: the model dropped it, so the rules answer the whole question.
       const dropped = checked.ok && droppedPart(checked.items, norm, set);

@@ -755,6 +755,43 @@ describe('planner, primary mode: the model plans, the backend checks and answers
       }
     }
   });
+  describe('writer (CHAT_WRITER, spec 2026-12-05 §5): general questions only, after the gate', () => {
+    const general = (standalone = null) => () => ({ ok: true, raw: JSON.stringify({ items: [row('general_question')], standalone_question: standalone }), waitMs: 1, inferenceMs: 2 });
+    const fakeWriter = (outcome) => { const asked = []; return { asked, model: 'bonsai-test', write: async (input) => { asked.push(input); return outcome; } }; };
+    it('answers a general question with the writer text, its engine and a served general_finance_open part', async () => {
+      const writer = fakeWriter({ ok: true, text: 'Lãi kép là lãi tính trên cả gốc và lãi.', ms: 5 });
+      const reply = await withPlan(general('Lãi kép là gì?'), { writer }).bot.answer({ user: trader, question: 'lãi kép là sao' });
+      expect(reply.content).toBe('Lãi kép là lãi tính trên cả gốc và lãi.');
+      expect(reply.engine).toBe('writer:bonsai-test@writer-v1');
+      expect(reply.citations).toEqual([]);
+      expect(reply.items.map((i) => `${i.intent}:${i.status}`)).toEqual(['general_finance_open:served']);
+      expect(writer.asked[0].question).toBe('Lãi kép là gì?');
+    });
+    it('gives the writer the planner\'s standalone question for a follow-up', async () => {
+      const writer = fakeWriter({ ok: true, text: 'Lãi đơn…', ms: 5 });
+      const previousTurns = [{ question: 'Lãi kép là gì?', parts: [{ intent: 'general_finance_open', symbol: null, horizon: null }] }];
+      await withPlan(general('Lãi đơn là gì?'), { writer }).bot.answer({ user: trader, question: 'còn lãi đơn thì sao?', previousTurns });
+      expect(writer.asked[0].question).toBe('Lãi đơn là gì?');
+    });
+    it('answers the refusal text with the reason code when a check stops the draft', async () => {
+      const reply = await withPlan(general('Lãi kép là gì?'), { writer: fakeWriter({ ok: false, reasonCode: 'writer_advice', ms: 5 }) })
+        .bot.answer({ user: trader, question: 'Lãi kép là gì?' });
+      expect(reply.content).toBe('Mình chưa có nội dung đã duyệt cho câu hỏi này.');
+      expect(reply.items).toEqual([expect.objectContaining({ intent: 'general_finance_open', status: 'missing', reasonCode: 'writer_advice' })]);
+    });
+    it('changes nothing while the writer is off', async () => {
+      const off = await withPlan(general('Lãi kép là gì?')).bot.answer({ user: trader, question: 'Lãi kép là gì?' });
+      const before = await withPlan([row('unsupported')]).bot.answer({ user: trader, question: 'Lãi kép là gì?' });
+      expect({ ...off, engine: null }).toEqual({ ...before, engine: null });
+    });
+    it('keeps a VN-rule question on the knowledge store even when the model calls it general', async () => {
+      const writer = fakeWriter({ ok: true, text: 'Giá trần là 107%.', ms: 5 });
+      const reply = await withPlan(general('Giá trần là gì?'), { writer }).bot.answer({ user: trader, question: 'Giá trần là gì?' });
+      expect(writer.asked).toHaveLength(0);
+      expect(reply.content).not.toContain('107%');
+      expect(reply.engine).not.toMatch(/^writer/);
+    });
+  });
   it('does not call the model when the mode is off', async () => {
     const calls = [];
     const bot = createChatAssistant({ ...deps, planner: { mode: 'off', client: { plan: async () => { calls.push(1); return { ok: false }; } } } });

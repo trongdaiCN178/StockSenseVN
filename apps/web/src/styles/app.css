@@ -41,6 +41,7 @@ button:disabled {
 .chat-message.from-user { margin-left: auto; background: var(--accent); color: var(--accent-ink); }
 .chat-message.from-assistant { background: var(--surface-2); }
 .chat-message.blocked { background: var(--hold-soft); }
+.chat-ai-label { margin: 0 0 6px; padding-left: 8px; border-left: 3px solid var(--warn); font-size: 12px; font-style: italic; color: var(--muted); }
 .chat-citations { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 12px; align-items: baseline; }
 .chat-citations a, .chat-citations .text-button { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; font-size: 12px; padding: 0; }
 .chat-composer { border-top: 1px solid var(--line); padding-top: 12px; }

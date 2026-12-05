@@ -122,6 +122,7 @@ export function ChatPage() {
         <div className="chat-messages" aria-live="polite">
           {messages.map((message) => <article key={message.id} className={`chat-message ${message.role === 'user' ? 'from-user' : 'from-assistant'} ${message.status === 'blocked' ? 'blocked' : ''}`}>
             <span>{message.role === 'user' ? 'Bạn' : 'StockSense'} · {time.format(new Date(message.created_at))}{message.status === 'blocked' ? ' · đã từ chối' : ''}</span>
+            {message.items?.some((item) => item.intent === 'general_finance_open' && item.status === 'served') && <p className="chat-ai-label">Kiến thức chung do AI giải thích (tham khảo)</p>}
             <p>{message.content}</p>
             {message.citations?.length > 0 && <div className="chat-citations"><b>Nguồn:</b>{message.citations.map((citation, index) => <Citation key={index} citation={citation} />)}</div>}
           </article>)}
