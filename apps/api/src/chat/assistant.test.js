@@ -784,6 +784,14 @@ describe('planner, primary mode: the model plans, the backend checks and answers
       const before = await withPlan([row('unsupported')]).bot.answer({ user: trader, question: 'Lãi kép là gì?' });
       expect({ ...off, engine: null }).toEqual({ ...before, engine: null });
     });
+    it('runs the gate on the standalone question too: a rewrite may bring a ticker, a rule or an advice ask from earlier turns', async () => {
+      for (const standalone of ['Giá trần của FPT là gì?', 'Lãi kép của FPT thế nào?', 'Có nên gửi tiết kiệm không?']) {
+        const writer = fakeWriter({ ok: true, text: 'x', ms: 5 });
+        const reply = await withPlan(general(standalone), { writer }).bot.answer({ user: trader, question: 'còn cái đó thì sao?' });
+        expect(writer.asked, standalone).toHaveLength(0);
+        expect(reply.engine, standalone).not.toMatch(/^writer/);
+      }
+    });
     it('keeps a rules-glossary term (R:R) off the writer and reports the gate reason', async () => {
       const writer = fakeWriter({ ok: true, text: 'R:R là…', ms: 5 });
       const reply = await withPlan(general('R:R là gì?'), { writer }).bot.answer({ user: trader, question: 'R:R là gì?' });

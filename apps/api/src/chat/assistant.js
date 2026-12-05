@@ -393,7 +393,14 @@ export function createChatAssistant(deps) {
       // with the planner's standalone question; any other plan keeps today's route. A broken store closes the gate.
       if (deps.writer && checked.ok) {
         let gate;
-        try { coverage ??= createCoverageIndex({ content: deps.knowledgeContent }); gate = writerGate({ items: checked.items, text, norm, known: set, coverage, inStore: Boolean(glossaryTerm(norm)) }); }
+        // Both the question and the planner's rewrite pass the gate: the rewrite may bring a ticker, a rule or an advice ask
+        // from earlier turns, and it is what the writer reads.
+        const gateOn = (asked, askedNorm) => writerGate({ items: checked.items, text: asked, norm: askedNorm, known: set, coverage, inStore: Boolean(glossaryTerm(askedNorm)) });
+        try {
+          coverage ??= createCoverageIndex({ content: deps.knowledgeContent });
+          gate = gateOn(text, norm);
+          if (gate.ok && checked.standaloneQuestion) gate = gateOn(checked.standaloneQuestion, normalize(checked.standaloneQuestion));
+        }
         catch { gate = { ok: false, reason: 'store_error' }; }
         writerGateReason = gate.ok ? null : gate.reason;
         if (gate.ok) {
