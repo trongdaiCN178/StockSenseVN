@@ -108,6 +108,8 @@ làm ở Pha 1; phần 5 là thiết kế Pha 2, **chủ dự án duyệt ngày 
 - Chấm (chủ dự án, 2026-12-05, nguyên văn): "Tối chưa xem nhưng tôi chấm cho qua hết. deploy lên product đi". Chủ dự án
   cho đạt cả A/B/C **mà chưa đọc bảng**; cột "Chủ dự án chấm" không được điền từng câu; ngưỡng sai bộ C và việc giữ VN_RULE chưa
   quyết (giữ như agent đặt). Deploy cùng ngày với `CHAT_WRITER` tắt; bật cờ là quyết định riêng.
+- Bật cờ (chủ dự án, 2026-12-05, nguyên văn): "bật cờ để người dùng sử dụng ngay". `.env` production: `CHAT_WRITER=on`,
+  `CHAT_WRITER_LIVE=1`. Quay lại: `CHAT_WRITER=off` (hoặc xóa hai dòng) rồi khởi động lại API.
 
 ### 5.0 Điều chỉnh của chủ dự án (thắng các mục dưới khi khác nhau)
 
