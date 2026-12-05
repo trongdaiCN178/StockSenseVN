@@ -472,6 +472,38 @@
       "approved_by": "tuanhm (project owner)",
       "approved_at": "2026-12-05",
       "evidence": "Owner decision written in a Claude Code session on 2026-12-05: \"duyệt\", in reply to the agent asking to approve trade-plan-steps@1 shown verbatim. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "news-pulse",
+      "version": 1,
+      "content_hash": "sha256:a566f55fb492a1278f26382ebeb054e5ee7a91298344eafeec054d81f08482f4",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05, after the agent showed answer_short verbatim: \"Duyệt nguyên văn: Nhịp tin, RS20.\" Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "relative-strength-rs",
+      "version": 1,
+      "content_hash": "sha256:a019c3d01471686c6b663cef1ba8017464c2ccccf5be3ed991875e2aacbbcd81",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05, after the agent showed answer_short verbatim: \"Duyệt nguyên văn: Nhịp tin, RS20.\" Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "interbank-liquidity-light",
+      "version": 1,
+      "content_hash": "sha256:a74fd616987ccca6059364b0ffdbddff36f79080e5ac974d8a194d80e7f21aea",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05, after the agent showed answer_short verbatim: \"Duyệt nguyên văn Đèn thanh khoản và giữ câu hỏi mở về đối chiếu NHNN (tương tự volatility-level).\" The open question (source not checked against the original NHNN publication) stays open. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "levels-20-50-80",
+      "version": 1,
+      "content_hash": "sha256:a8427e6777640b5ec0aa94acf1a7a5014c12ffa60c2e9238c656fadee8a5f408",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05, after the agent showed answer_short verbatim: \"Duyệt nguyên văn Mức 20/50/80 cùng nhãn web \\\"Mức 50% – trung vị của phân phối giá dự báo\\\".\" This also settles the entry's open question on the web label (apps/web/src/components/forecast.jsx#Levels). Recorded by the agent on that written instruction."
     }
   ],
   "approval_claims": [
@@ -954,6 +986,38 @@
       "id": "trade-plan-steps",
       "version": 1,
       "content_hash": "sha256:040721dd33e8109dee631d5e058f4bc7bd9214253867ab08e9a886d2f4fb2dbe",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    },
+    {
+      "id": "news-pulse",
+      "version": 1,
+      "content_hash": "sha256:a566f55fb492a1278f26382ebeb054e5ee7a91298344eafeec054d81f08482f4",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    },
+    {
+      "id": "relative-strength-rs",
+      "version": 1,
+      "content_hash": "sha256:a019c3d01471686c6b663cef1ba8017464c2ccccf5be3ed991875e2aacbbcd81",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    },
+    {
+      "id": "interbank-liquidity-light",
+      "version": 1,
+      "content_hash": "sha256:a74fd616987ccca6059364b0ffdbddff36f79080e5ac974d8a194d80e7f21aea",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    },
+    {
+      "id": "levels-20-50-80",
+      "version": 1,
+      "content_hash": "sha256:a8427e6777640b5ec0aa94acf1a7a5014c12ffa60c2e9238c656fadee8a5f408",
       "basis": "approval",
       "published_at": "2026-12-05",
       "note": "new entry (owner approval 2026-12-05)"

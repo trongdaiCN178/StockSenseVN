@@ -36,7 +36,9 @@ function unpublish(ids, content = clone()) {
   content.publication.published = content.publication.published.filter((p) => !ids.includes(p.id));
   return content;
 }
-const BEFORE_FAQ_APPROVALS = unpublish(FAQ_APPROVED);
+// Approved 2026-12-05 ("Duyệt nguyên văn: Nhịp tin, RS20", đèn thanh khoản, mức 20/50/80); data-sources@1 stays a draft.
+const KNOWLEDGE_V1_APPROVED = ['news-pulse', 'relative-strength-rs', 'interbank-liquidity-light', 'levels-20-50-80'];
+const BEFORE_FAQ_APPROVALS = unpublish([...FAQ_APPROVED, ...KNOWLEDGE_V1_APPROVED]);
 // Version 2 of the glossary the owner approved on 2026-12-04 ("duyệt các bản 2"); volatility-level@2 was left out.
 const GLOSSARY_V2_APPROVED = ['risk-reward', 'stop-loss', 'reference-price', 'ceiling-price', 'floor-price', 'price-band-limit', 'tick-size', 'board-lot',
   'rsi', 'macd', 'moving-average', 'volume', 'trading-value', 'average-cost', 'market-breadth', 'screener',
@@ -54,11 +56,11 @@ describe('the store as committed', () => {
   });
   it('holds the owner approvals of 2026-12-04 (26 company profiles, 11 texts of §1–§5, 20 glossary version 2); volatility-level@1 stays an unverified claim', () => {
     const approved = CONTENT.publication.approvals.map((a) => a.id);
-    expect(approved.filter((id) => !id.startsWith('company-')).sort()).toEqual([...FAQ_APPROVED, ...GLOSSARY_V2_APPROVED].sort());
-    expect(approved).toHaveLength(26 + 11 + 22);
+    expect(approved.filter((id) => !id.startsWith('company-')).sort()).toEqual([...FAQ_APPROVED, ...GLOSSARY_V2_APPROVED, ...KNOWLEDGE_V1_APPROVED].sort());
+    expect(approved).toHaveLength(26 + 11 + 22 + 4);
     expect(CONTENT.publication.approval_claims.map((c) => `${c.id}@${c.version}:${c.status}`)).toEqual(['volatility-level@1:unverified']);
-    expect(servedView(CONTENT).served.size).toBe(59);
-    expect(servedView(CONTENT, { policy: 'legacy' }).served.size).toBe(59);
+    expect(servedView(CONTENT).served.size).toBe(63);
+    expect(servedView(CONTENT, { policy: 'legacy' }).served.size).toBe(63);
   });
   it('passes the output filter, every text', () => {
     const blocked = CONTENT.entries.filter(({ entry }) => filterOutput({ content: entry.answer_short, status: 'complete' }).status === 'blocked');
@@ -93,10 +95,10 @@ describe('schema and governance', () => {
     }
   });
   it('1. a draft is never served without the preview', () => {
-    expect(servedView(CONTENT).served.has('relative-strength-rs')).toBe(false);
-    expect(servedView(CONTENT, { policy: 'legacy' }).served.has('relative-strength-rs')).toBe(false);
-    expect(createKnowledge({ now: NOW }).retrieve({ query: 'RS20 là gì?' }).status).toBe('not_found');
-    expect(createKnowledge({ now: NOW, allowDrafts: true }).retrieve({ query: 'RS20 là gì?' }).hits[0]).toMatchObject({ id: 'relative-strength-rs', draft: true });
+    expect(servedView(CONTENT).served.has('data-sources')).toBe(false);
+    expect(servedView(CONTENT, { policy: 'legacy' }).served.has('data-sources')).toBe(false);
+    expect(createKnowledge({ now: NOW }).retrieve({ query: 'Nguồn dữ liệu là gì?' }).status).toBe('not_found');
+    expect(createKnowledge({ now: NOW, allowDrafts: true }).retrieve({ query: 'Nguồn dữ liệu là gì?' }).hits[0]).toMatchObject({ id: 'data-sources', draft: true });
   });
   it('2. an edit after approval loses the approval: not served, and the validator fails', () => {
     const content = publish(['band-80@1']);
@@ -294,7 +296,7 @@ describe('chat with the knowledge store', () => {
     }
   });
   it('shows a draft only in the preview, labelled', async () => {
-    const draft = await createChatAssistant({ market, faqDrafts: true, now: () => NOW }).answer({ user, question: 'tin đột biến là gì' });
+    const draft = await createChatAssistant({ market, faqDrafts: true, now: () => NOW }).answer({ user, question: 'nguồn dữ liệu lấy từ đâu' });
     expect(draft.content.startsWith('[Bản nháp chưa duyệt]')).toBe(true);
   });
   it('a retrieval error is said, and nothing is answered from memory', async () => {
