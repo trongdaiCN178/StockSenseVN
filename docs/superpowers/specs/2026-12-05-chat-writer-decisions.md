@@ -105,6 +105,9 @@ làm ở Pha 1; phần 5 là thiết kế Pha 2, **chủ dự án duyệt ngày 
   (sửa theo lần 1). Lần cuối trên code cuối (cổng kiểm cả `standalone_question`): `results/2026-12-05T09-30-58-441Z`, cùng kết quả —
   đây là bảng để chủ dự án chấm. Ngưỡng sai bộ C để chủ dự án quyết khi chấm.
 - Cờ: `CHAT_WRITER=off|staging|on` (mặc định off; on ngoài `_staging` cần `CHAT_WRITER_LIVE=1`; cần `CHAT_PLANNER=primary`).
+- Chấm (chủ dự án, 2026-12-05, nguyên văn): "Tối chưa xem nhưng tôi chấm cho qua hết. deploy lên product đi". Chủ dự án
+  cho đạt cả A/B/C **mà chưa đọc bảng**; cột "Chủ dự án chấm" không được điền từng câu; ngưỡng sai bộ C và việc giữ VN_RULE chưa
+  quyết (giữ như agent đặt). Deploy cùng ngày với `CHAT_WRITER` tắt; bật cờ là quyết định riêng.
 
 ### 5.0 Điều chỉnh của chủ dự án (thắng các mục dưới khi khác nhau)
 
