@@ -50,6 +50,17 @@ làm ở Pha 1; phần 5 là **thiết kế đề xuất cho Pha 2, chờ chủ 
 - Đo trên qwen/qwen3.5-9b: câu nối tiếp 12/12 (`apps/api/eval/chat-planner/follow-ups.mjs`); bộ dev 60 câu, response
   cuối 49/60, nhóm kèm lời khuyên 7/8 (nhãn d38–d45 đổi theo §2.2). Mười câu sai còn lại sai y hệt trên
   `feature/tuanhm-work` chưa có thay đổi này (lần chạy 04/12 ghi 55/60): đó là việc riêng, chưa xử lý.
+- Kiểm bằng trình duyệt (Chromium headless, code nhánh này chạy trên `stocksense_staging`, API 3200, web 5273, tài khoản
+  demo `trader`), 2026-12-05 12:37:
+  - `sessionStorage`: khóa `stocksense.chat.<session>`; tải lại cùng tab vẫn đủ 8 tin có nội dung; tab mới không có khóa
+    nào và không hiện nội dung.
+  - Nhãn: trang FPT có "Mức 50% — trung vị của phân phối giá dự báo", không còn "Trung vị lịch sử gần đây"; trang tổng quan
+    ghi "Thấp so với 249 ngày công bố trước đó — thanh khoản hệ thống dồi dào", không còn "250 phiên" hay "1 năm".
+  - Server: 4 lượt vừa hỏi chỉ có hàng `assistant` với `content` NULL, không citation; engine `prompt-v3` cho câu đầu và
+    `prompt-v3+history-v1` cho ba câu sau; phần `forecast HPG t5` cho "còn HPG thì sao?", `price FPT` + `advice_request
+    refused` cho câu hỗn hợp. Log API: 0 lần xuất hiện câu hỏi hay `previousTurns`.
+  - Live (`feature/tuanhm-work`, chưa có Pha 1): 2 lượt chat thật từ lúc deploy 01:00 đến 12:30, cả hai `content` NULL.
+  - Thấy thêm, chưa sửa: danh sách phiên ghi "0 tin nhắn" cho cả phiên có tin (đếm theo nội dung, mà server không còn lưu nội dung).
 
 ## 5. Pha 2 — thiết kế đề xuất (CHỜ DUYỆT, chưa code)
 
