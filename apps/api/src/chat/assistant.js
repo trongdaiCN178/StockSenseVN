@@ -21,6 +21,9 @@ import { calculateRiskReward } from '@stocksense/core/calc';
 import { definitionPart, gapPart, renderEvidence, RUNTIME } from '../knowledge/evidence.js';
 import { planContext } from '../market/session-band.js';
 import { defaultRange } from '../market/nlp-news.js';
+import { normalize, violatesPolicy } from './policy.js';
+
+export { normalize, violatesPolicy };
 
 export const CHAT_ENGINE = 'rule-based-1';
 export const NO_DATA = 'Hệ thống không có dữ liệu này.';
@@ -62,10 +65,6 @@ const adjusted = (bars) => bars.map((bar) => ({ ...bar, close: bar.adjClose ?? b
 const weekday = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('vi-VN', { weekday: 'long', timeZone: 'UTC' }).replace(/^T/, 't');
 const billions = (value) => (value == null ? '—' : `${dec.format(value / 1e9)} tỷ đ`);
 
-// Lowercase without Vietnamese diacritics, so "giá" and "gia" match the same patterns.
-export function normalize(text) {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
-}
 
 // FR-M12-03: requests for orders, buy/sell advice, price targets or personal advice.
 const ORDER_PATTERNS = [
@@ -80,16 +79,6 @@ const ORDER_PATTERNS = [
 ];
 const OTHER_USER_PATTERNS = [/@/, /\bnguoi (khac|dung khac)\b/, /\btai khoan (khac|cua)\b/, /\bcua (anh|chi|ban|user|nguoi dung) [a-z]/];
 const PERSONAL_INTENTS = new Set(['portfolio', 'plans', 'journal', 'watchlist']);
-
-// FR-M12-04: phrases an answer must never contain.
-const OUTPUT_BLOCKLIST = [/\b(MUA|BÁN)\b/g, /\bnên (mua|bán)\b/gi, /khuyến nghị (mua|bán)/gi, /giá mục tiêu (của|cho) [A-Z0-9]{3}/gi];
-// A blocked phrase inside the same clause as a denial of it ("không phải bảng xếp hạng nên mua", "không đưa khuyến nghị
-// mua/bán") explains what the system does not do. "không nên mua" is advice and stays blocked; a comma or "nhưng / mà /
-// song / tuy nhiên" ends the denial ("Đây không phải lời khuyên, bạn nên mua FPT" is blocked).
-const DENIAL = /(không phải|chẳng phải|không có|không đưa|không thể đưa|không là)(?:(?!\b(?:nhưng|mà|song|tuy nhiên)\b)[^.,;:!?\n])*$/i;
-export function violatesPolicy(content) {
-  return OUTPUT_BLOCKLIST.some((pattern) => [...content.matchAll(pattern)].some((m) => !DENIAL.test(content.slice(0, m.index))));
-}
 
 const AMBIGUOUS_TERMS = new Set(['tran', 'san', 'rr', 'tham chieu', 'khoi luong', 'nhat ky', 'xac suat']);
 // Glossary texts live in the knowledge store (apps/api/src/knowledge); this is their old [keys, text] shape plus whether
