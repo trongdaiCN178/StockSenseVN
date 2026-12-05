@@ -24,9 +24,10 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
     });
   };
 
-  async function plan({ question, contextSymbol = null, previousTurns = [], priority = 'primary' }) {
+  // One call on the shared queue: the planner's plan and the writer's draft and check (Phase 2) all go through here.
+  async function complete({ messages, responseFormat = null, maxTokens, budgetMs: ownBudgetMs = budgetMs, priority = 'primary' }) {
     const start = now();
-    const deadline = start + budgetMs;
+    const deadline = start + ownBudgetMs;
     const slot = await acquire(priority, deadline);
     const waitMs = now() - start;
     if (slot !== true) return { ok: false, reason: slot, waitMs, inferenceMs: 0 };
@@ -35,8 +36,8 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
     const request = Promise.resolve().then(() => fetch(`${baseUrl}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
-      body: JSON.stringify({ model, messages: buildMessages({ question, contextSymbol, previousTurns }), stream: false, temperature: 0,
-        max_tokens: 600, reasoning_effort: 'none', response_format: { type: 'json_schema', json_schema: PLAN_SCHEMA } }),
+      body: JSON.stringify({ model, messages, stream: false, temperature: 0, max_tokens: maxTokens, reasoning_effort: 'none',
+        ...(responseFormat ? { response_format: responseFormat } : {}) }),
       signal: controller.signal,
     })).then(async (response) => {
       if (!response.ok) return { ok: false, reason: 'http' };
@@ -54,5 +55,9 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
     return { ...outcome, waitMs, inferenceMs: now() - inferenceStart };
   }
 
-  return { plan, stats: () => ({ running: active, waiting: line.length }) };
+  const plan = ({ question, contextSymbol = null, previousTurns = [], priority = 'primary' }) => complete({
+    messages: buildMessages({ question, contextSymbol, previousTurns }), maxTokens: 600, priority,
+    responseFormat: { type: 'json_schema', json_schema: PLAN_SCHEMA } });
+
+  return { plan, complete, stats: () => ({ running: active, waiting: line.length }) };
 }

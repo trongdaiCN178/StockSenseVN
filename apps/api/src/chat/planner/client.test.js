@@ -76,3 +76,29 @@ describe('planner client: shared queue, 6-second budget including the wait', () 
     expect(await next).toMatchObject({ ok: true });
   });
 });
+
+describe('client.complete: the writer\'s calls share the planner queue', () => {
+  it('waits for a slot held by a plan, sends max_tokens and no response_format', async () => {
+    const { fetch, calls } = controllableFetch();
+    const client = createPlannerClient({ ...base, fetch, running: 1 });
+    const planned = client.plan({ question: 'Dự báo FPT T+2' });
+    await until(() => calls.length === 1);
+    const written = client.complete({ messages: [{ role: 'user', content: 'Lãi kép là gì?' }], maxTokens: 400 });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(calls).toHaveLength(1);
+    calls[0].resolve(reply('{"items":[]}'));
+    await planned;
+    await until(() => calls.length === 2);
+    const body = JSON.parse(calls[1].init.body);
+    expect(body.max_tokens).toBe(400);
+    expect(body).not.toHaveProperty('response_format');
+    expect(body.messages).toEqual([{ role: 'user', content: 'Lãi kép là gì?' }]);
+    calls[1].resolve(reply('Lãi kép là…'));
+    expect(await written).toMatchObject({ ok: true, raw: 'Lãi kép là…' });
+  });
+  it('stops at its own budget', async () => {
+    const { fetch } = controllableFetch();
+    const client = createPlannerClient({ ...base, fetch });
+    expect(await client.complete({ messages: [], maxTokens: 10, budgetMs: 30 })).toMatchObject({ ok: false, reason: 'timeout' });
+  });
+});
