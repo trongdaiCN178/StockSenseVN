@@ -102,7 +102,8 @@ làm ở Pha 1; phần 5 là thiết kế Pha 2, **chủ dự án duyệt ngày 
   VN_RULE, chủ dự án có thể bỏ).
 - Bộ A/B/C (`apps/api/eval/chat-writer/`): lần 1 (`results/2026-12-05T09-16-51-643Z`) lộ 3 lỗi đã sửa; lần 2
   (`results/2026-12-05T09-24-55-263Z`): A 0/32 vào Writer, B 0/32, C 30/32 được trả lời, p95 toàn luồng 8,1 s. Lần 2 không độc lập
-  (sửa theo lần 1). Ngưỡng sai bộ C để chủ dự án quyết khi chấm.
+  (sửa theo lần 1). Lần cuối trên code cuối (cổng kiểm cả `standalone_question`): `results/2026-12-05T09-30-58-441Z`, cùng kết quả —
+  đây là bảng để chủ dự án chấm. Ngưỡng sai bộ C để chủ dự án quyết khi chấm.
 - Cờ: `CHAT_WRITER=off|staging|on` (mặc định off; on ngoài `_staging` cần `CHAT_WRITER_LIVE=1`; cần `CHAT_PLANNER=primary`).
 
 ### 5.0 Điều chỉnh của chủ dự án (thắng các mục dưới khi khác nhau)
