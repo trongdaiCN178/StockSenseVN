@@ -46,7 +46,7 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
       const message = body?.choices?.[0]?.message;
       const raw = message?.content;
       if (tools && Array.isArray(message?.tool_calls) && message.tool_calls.length) return { ok: true, toolCalls: message.tool_calls, raw: typeof raw === 'string' ? raw : '' };
-      return typeof raw === 'string' && raw.trim() ? { ok: true, raw } : { ok: false, reason: 'parse' };
+      return typeof raw === 'string' && raw.trim() ? { ok: true, raw, finishReason: body.choices[0].finish_reason ?? null } : { ok: false, reason: 'parse' };
     }, (error) => ({ ok: false, reason: error?.name === 'AbortError' ? 'timeout' : 'network' }));
     request.finally(release);
     let timer;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSystem, createAgent, historyMessages, MAX_CALLS, MAX_TOKENS } from './agent.js';
+import { buildSystem, createAgent, cutToSentence, historyMessages, MAX_CALLS, MAX_TOKENS } from './agent.js';
 
 // A fake LM Studio queue: answers in order; records what it was sent (messages copied, the agent reuses its array).
 const fakeClient = (...answers) => {
@@ -85,5 +85,20 @@ describe('agent: a first tool call can be required', () => {
     const free = fakeClient(text('ok'));
     await createAgent({ client: free }).run({ messages: start, runTool: async () => ({}) });
     expect(free.calls[0].toolChoice).toBe(null);
+  });
+});
+
+describe('answers stopped at max_tokens (owner, 2026-12-07: option A)', () => {
+  it('caps the answer at 550 tokens', () => expect(MAX_TOKENS).toBe(550));
+  it('cuts at the last full sentence or line, never inside a number', () => {
+    expect(cutToSentence('FPT đóng cửa 52.700 đ. Khối lượng 1.000.059 cp, giá trị 52')).toBe('FPT đóng cửa 52.700 đ.');
+    expect(cutToSentence('**Giá FPT:**\n*   Đóng cửa: 52.700 đ\n*   Mở cửa: 52.6')).toBe('**Giá FPT:**\n*   Đóng cửa: 52.700 đ');
+    expect(cutToSentence('Đa dạng hóa giúp **giảm rủi ro**. Tuy nhiên nếu')).toBe('Đa dạng hóa giúp **giảm rủi ro**.');
+    expect(cutToSentence('không có dấu câu nào')).toBe('không có dấu câu nào');
+  });
+  it('cuts only when the model stopped for length, and says so', async () => {
+    const run = (finishReason) => createAgent({ client: fakeClient({ ok: true, raw: 'Câu một. Câu hai dở', finishReason }) }).run({ messages: start, runTool: async () => ({}) });
+    expect(await run('length')).toMatchObject({ ok: true, text: 'Câu một.', cut: true });
+    expect(await run('stop')).toMatchObject({ ok: true, text: 'Câu một. Câu hai dở', cut: false });
   });
 });

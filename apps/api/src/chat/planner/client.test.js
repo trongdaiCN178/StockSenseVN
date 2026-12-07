@@ -127,7 +127,7 @@ describe('client: tool calling for the chat agent', () => {
     const pending = client.complete({ messages: [], tools: [], maxTokens: 10 });
     await until(() => calls.length === 1);
     calls[0].resolve(reply('Xin chào'));
-    expect(await pending).toMatchObject({ ok: true, raw: 'Xin chào' });
+    expect(await pending).toMatchObject({ ok: true, raw: 'Xin chào', finishReason: null });
     const plain = client.complete({ messages: [], maxTokens: 10 });
     await until(() => calls.length === 2);
     calls[1].resolve(reply('x'));

@@ -6,7 +6,15 @@ import { TOOLS } from './tools.js';
 export const AGENT_VERSION = 'agent-v1';
 export const MAX_ROUNDS = 3; // model turns that may call tools; one more turn must answer
 export const MAX_CALLS = 6;
-export const MAX_TOKENS = 900; // a latency cap, not a word limit (owner, 2026-12-07)
+// A latency cap, not a word limit. Owner, 2026-12-07 (option A): qwen 9B here writes ~43 tokens/s, so 900 tokens took
+// ~21 s against the 15 s budget; 550 (~13 s) and an answer stopped there is cut at its last full sentence.
+export const MAX_TOKENS = 550;
+
+// The model stopped at MAX_TOKENS: keep up to the last sentence end or line break ("52.700" is not a sentence end).
+export function cutToSentence(text) {
+  const end = Math.max(0, ...[...text.matchAll(/[.!?…](?=[\s*)_]|$)|\n/g)].map((m) => m.index + m[0].length));
+  return (end > 0 ? text.slice(0, end) : text).trim();
+}
 
 const TURN_HORIZON = { t2: 'T+2', t5: 'T+5' };
 const weekday = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('vi-VN', { weekday: 'long', timeZone: 'UTC' });
@@ -56,7 +64,10 @@ export function createAgent({ client, budgetMs = 15000, now = () => performance.
       if (!left()) return stop('agent_timeout');
       const out = await client.complete({ messages: thread, tools: TOOLS, toolChoice: mustCall && round === 0 ? 'required' : null, maxTokens: MAX_TOKENS, budgetMs: left() });
       if (!out.ok) return stop(out.reason === 'timeout' || out.reason === 'busy' ? 'agent_timeout' : 'agent_error');
-      if (!out.toolCalls) return { ok: true, text: out.raw.trim(), ms: now() - start, calls };
+      if (!out.toolCalls) {
+        const cut = out.finishReason === 'length';
+        return { ok: true, text: cut ? cutToSentence(out.raw) : out.raw.trim(), cut, ms: now() - start, calls };
+      }
       if (round === MAX_ROUNDS || calls.length + out.toolCalls.length > MAX_CALLS) return stop('agent_loop');
       thread.push({ role: 'assistant', content: out.raw ?? '', tool_calls: out.toolCalls });
       const results = await Promise.all(out.toolCalls.map(async (call) => {

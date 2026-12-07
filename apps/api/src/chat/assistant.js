@@ -418,7 +418,7 @@ export function createChatAssistant(deps) {
     const ran = await deps.agent.run({ messages, runTool, mustCall });
     // Only the metadata (no question, no answer): which tools, the outcome, the time.
     const log = (group) => { deps.plannerLog?.({ mode: 'agent', requestId, model: deps.agent.model, promptVersion: AGENT_VERSION, group,
-      tools: ran.calls.map((call) => `${call.name}:${call.status}`), ms: Math.round(ran.ms ?? 0) }); return group === 'served' ? null : { reasonCode: group }; };
+      tools: ran.calls.map((call) => `${call.name}:${call.status}`), ms: Math.round(ran.ms ?? 0), ...(ran.cut ? { cut: true } : {}) }); return group === 'served' ? null : { reasonCode: group }; };
     // On failure, what the tools served, as the rules render it: the caller uses it only if the route has nothing.
     const failed = (reasonCode, bad = []) => {
       deps.agentDebug?.({ reasonCode, draft: ran.text ?? null, bad }); // eval only (apps/api/eval/chat-agent); never set on the server

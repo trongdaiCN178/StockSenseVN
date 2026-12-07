@@ -48,7 +48,8 @@ POST /chat/.../messages
 - Đã gọi `get_forecast` → code tự nối `DIRECTION_NOTE` (+ ghi chú thử nghiệm) vào cuối, model có bỏ cũng không mất.
 - Ngân sách: `CHAT_AGENT_BUDGET_MS` mặc định 15000 cho cả vòng (dùng chung hàng đợi 2 chạy / 5 chờ của client hiện có).
   Ước: lượt 1 ~2 s + tool < 2 s + lượt cuối 3–6 s.
-- `max_tokens` lượt cuối: 900 — **trần an toàn cho độ trễ, không phải giới hạn số từ**; prompt bảo "dài vừa đủ".
+- `max_tokens` lượt cuối: ~~900~~ **550** (chủ dự án 2026-12-07, §14) — **trần an toàn cho độ trễ, không phải giới hạn
+  số từ**; prompt bảo "dài vừa đủ"; câu trả lời dừng vì trần (`finish_reason: length`) được cắt ở câu trọn vẹn cuối.
 
 ## 2. Tool schema (5 tool)
 
@@ -288,7 +289,7 @@ Lần 1 lộ 3 lỗi, đã sửa có test (commit 4dce326):
    đúng cạnh mọi ngày dd/mm/yyyy (`fixWeekdays`).
 3. Câu quy định rộng: `search_knowledge` trả mục đã duyệt, model thêm số ngoài kho → fallback rules ra "không có dữ
    liệu". Sửa: khi route hiện tại không có phần nào `served` mà tool đã trả, trả chính văn bản tool (như rules dựng).
-   **Lệch nhẹ so với §10.2 (fallback về route hiện tại) — chờ chủ dự án xác nhận.**
+   Lệch nhẹ so với §10.2 — **chủ dự án duyệt 2026-12-07** (§14).
 
 **Cần chủ dự án quyết — độ trễ:** Qwen 9B trên máy này sinh ~43 token/s, nên `max_tokens: 900` ≈ 21 s, vượt ngân sách
 15 s. Câu "giá HPG + có nên mua" giữa phiên có 2 lượt lịch sử dài đã hết 15 s ở lượt viết cuối → fallback rules (câu trả
@@ -308,3 +309,10 @@ phát lại 19 bản nháp không tool: 9 nay qua, 10 còn lại là chặn đú
 Tải: 7 câu bộ E đồng thời → **7/7 `agent_timeout` ở 15 s** (2 chạy, 5 chờ; câu dài 10–15 s mỗi câu), fallback sạch, LM
 Studio hồi ngay (0,2 s). Với phần cứng này, agent chỉ phục vụ được ~2 câu dài cùng lúc trong 15 s.
 Fallback về rules làm câu giáo dục "có nên…" bị REFUSAL (E03, E05) khi agent timeout: hết khi độ trễ được xử lý.
+
+## 14. Chủ dự án chốt sau eval lần 1 (2026-12-07)
+
+1. Độ trễ: **phương án A** — `max_tokens` 550 (~13 s ở ~43 token/s), ngân sách giữ 15 s; trả lời dừng vì trần được cắt ở
+   câu hoặc dòng trọn vẹn cuối (`cutToSentence`), log ghi `cut: true`.
+2. **Giữ fallback dùng văn bản tool**: agent trượt mà route hiện tại không có phần nào `served` thì trả văn bản tool đã
+   lấy (như rules dựng); còn lại vẫn fallback về route hiện tại.
