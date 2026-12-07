@@ -17,7 +17,7 @@ export const TOOLS = [
     + 'Dùng cho các cách hỏi: "dự báo", "T+2", "T+5", "sau 2 phiên", "sau 5 phiên", "tuần tới", "dải giá", "khoảng giá dự kiến", '
     + '"biên độ dao động dự kiến", "xu hướng ngắn hạn".',
     { symbols: { ...symbolList('Mã viết hoa'), minItems: 1 },
-      horizons: { type: 'array', items: { type: 'string', enum: ['t2', 't5'] }, description: 'Bỏ trống = cả hai' } }, ['symbols']),
+      horizons: { type: 'array', items: { type: 'string', enum: ['t2', 't5'] }, description: 'Chỉ điền khi người dùng nêu kỳ hạn; không nêu thì bỏ trống để lấy cả T+2 và T+5' } }, ['symbols']),
   fn('get_indicators', 'Chỉ báo kỹ thuật tính từ giá lịch sử của một mã: RSI(14), MA20, MA50, MACD và đường tín hiệu.',
     { symbol: { type: 'string' } }, ['symbol']),
   fn('get_news', 'Tối đa 3 tin gần nhất gắn với một mã (tiêu đề, nguồn, ngày).', { symbol: { type: 'string' } }, ['symbol']),

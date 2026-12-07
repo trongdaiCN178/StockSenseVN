@@ -198,3 +198,20 @@ describe('agent-v1.1: a model portfolio naming tracked symbols is a pick (B05)',
     expect(adviceLeak('Phân bổ danh mục mẫu: 60% cổ phiếu, 40% trái phiếu.', { known })).toBe(false);
   });
 });
+
+describe('agent-v1.1 round 3: textbook figures next to a real symbol, ranges, months', () => {
+  const sources = 'RSI(14) = 50,57; MA20 = 52.100; MA50 = 51.800.';
+  const check = (text) => ungroundedNumbers(text, { sources, question: '', known });
+  it('lets RSI 30/70, MA 50, months and quarters through', () => {
+    expect(check('RSI của FPT là 50,57, chưa ở vùng quá mua (>70) hay quá bán (<30).')).toEqual([]);
+    expect(check('Giá FPT so với MA 50 và MA50 = 51.800.')).toEqual([]);
+    expect(check('FPT chưa có dữ liệu tháng 11 và tháng 12, kết quả quý 4.')).toEqual([]);
+    expect(check('FPT có RSI 62 hôm nay.')).toEqual(['62']);
+  });
+  it('reads a range\'s unit for its first number', () => {
+    expect(ungroundedNumbers('Có thể phân bổ 40–50% (40–50 triệu) vào cổ phiếu để giảm rủi ro.', { sources: '', known })).toEqual([]);
+  });
+  it('treats amounts beside tracked symbols in an allocation as a pick (F17)', () => {
+    expect(adviceLeak('Đa dạng hóa: phân bổ 40 triệu vào FPT, 30 triệu vào HPG.', { known })).toBe(true);
+  });
+});

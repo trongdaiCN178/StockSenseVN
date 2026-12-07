@@ -41,7 +41,7 @@ const tickers = (sentence, known) => { const named = resolveSymbols({ text: sent
 // A model portfolio that names tracked symbols ("tăng trưởng 30%: FPT, MWG") picks symbols, even as an example (eval B05).
 const ALLOC = word('phan bo|ty trong|danh muc|nhom co phieu|chia von');
 const allocationPick = (text, known) => String(text).split(/\n\s*\n/).some((block) => tracked(block, known).length > 0
-  && ALLOC.test(normalize(block)) && /\d+(?:[.,]\d+)?\s*%/.test(block));
+  && ALLOC.test(normalize(block)) && /\d+(?:[.,]\d+)?\s*(?:%|triệu|tỷ)/u.test(block));
 
 export function adviceLeak(text, { known }) {
   if (allocationPick(text, known)) return true;
@@ -82,14 +82,19 @@ const HYPOTHETICAL = word('neu|gia su');
 // A day/month that can be one: "RSI 14/30/70" is not a date.
 const DATE = /(?<!\d)(?:19|20)\d{2}(?!\d)|(?<![\d.,/])(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])(?![\d.,]|\/\d{1,2}(?!\d))/;
 // A number not glued to letters (MA20, RSI14, VN30 are names) or to "T+" (T+2), with its unit if any. "+0,57%" counts.
-const NUMBER = /(?<![\p{L}\d.,])(?<![Tt]\+)\d+(?:[.,]\d+)*(?![\p{L}\d])(\s*(?:%|đ|điểm|nghìn|triệu|tỷ|cp|lần))?/gu;
+// Not after "MA " (MA 50 is a name; "RSI 62" is a value, so RSI stays) nor "tháng"/"quý" (times, eval d25).
+const NUMBER = /(?<![\p{L}\d.,])(?<![Tt]\+)(?<!\bMA\s?)(?<!(?:tháng|quý)\s)\d+(?:[.,]\d+)*(?![\p{L}\d])(\s*(?:%|đ|điểm|nghìn|triệu|tỷ|cp|lần))?/gu;
 const digits = (number) => number.replace(/[.,]/g, '').replace(/^0+(?=\d)/, '');
 
 // Tracked symbols only (owner: "câu gắn mã theo dõi"): the model writes Vietnamese words in capitals for emphasis ("DUY
 // NHẤT", "TRONG"), which read as untracked tickers (eval 2026-12-07).
 const tracked = (text, known) => resolveSymbols({ text, contextSymbol: null, known }).symbols;
-// The system's own constants: the 80% band (T+2/T+5 are skipped as "T+").
+// The system's own constants: the 80% band (T+2/T+5 are skipped as "T+"); next to RSI, its 30/70 convention (the
+// tool says "trên 70, vùng quá mua" only when RSI is there; eval d44, d51, F02 cited the thresholds).
 const CONSTANTS = ['80'];
+const RSI_WORDS = word('rsi|qua mua|qua ban');
+// "40–50% (40–50 triệu)": the first number of a range takes the unit of the second (eval B05).
+const unitOf = (sentence, m) => m[1] ?? sentence.slice(m.index + m[0].length).match(/^\s*[–-]\s*[\d.,]+\s*(%|đ|triệu|tỷ|nghìn)/u)?.[1];
 
 // A trading time ("9:00 - 11:30", "14h45") is a VN rule figure.
 const TIME = /(?<!\d)\d{1,2}(?::|h)\d{2}(?!\d)/;
@@ -124,14 +129,15 @@ export function ungroundedNumbers(text, { sources, question = '', known, strict 
       const hypothetical = HYPOTHETICAL.test(norm) && !own;
       const numbers = [...sentence.matchAll(NUMBER)];
       const teaching = !own && TEACHING.test(norm) && !FACT.test(norm) && !TIME.test(sentence)
-        && numbers.every((m) => m[1] || (!/[.,]/.test(m[0]) && Number(m[0]) <= 10));
+        && numbers.every((m) => unitOf(sentence, m) || (!/[.,]/.test(m[0]) && Number(m[0]) <= 10));
+      const thresholds = RSI_WORDS.test(norm) ? ['30', '70'] : [];
       if (!strict && (teaching || !((aboutSymbol && !example) || (FACT.test(norm) && !hypothetical) || DATE.test(sentence)
         || TIME.test(sentence) || (BOARD_WORDS.test(norm) && !example)))) continue;
       for (const m of numbers) {
         const value = m[0].replace(m[1] ?? '', '');
         // Counting words ("3 tin", "2 mã") are not market figures; small numbers with a unit are.
         if (!strict && !m[1] && !/[.,]/.test(value) && Number(value) <= 10) continue;
-        if (!allowed.has(digits(value))) bad.push(value);
+        if (!allowed.has(digits(value)) && !thresholds.includes(digits(value))) bad.push(value);
       }
       if (strict) for (const m of sentence.matchAll(T_PLUS)) if (!plus.has(digits(m[1]))) bad.push(m[0]);
     }

@@ -1175,3 +1175,23 @@ describe('chat agent v1.1 (owner, 2026-12-07): rules prefetch, internal leaks, u
     expect(reply.items.map((i) => `${i.intent} ${i.symbol}`)).toEqual(['unknown_symbol XYZ', 'forecast FPT']);
   });
 });
+
+describe('chat agent v1.1 round 3: when a tool call is required', () => {
+  const text = (raw) => ({ ok: true, raw });
+  const choicesFor = async (question, extra = {}) => {
+    const choices = [];
+    const client = { complete: async (request) => { choices.push(request.toolChoice); return text('Một câu trả lời giáo dục.'); } };
+    await createChatAssistant({ ...deps, agent: { model: 'qwen-test', ...createAgent({ client }) } }).answer({ user: trader, question, ...extra });
+    return choices[0];
+  };
+  it('does not force data words without a symbol (C07, E23, A26)', async () => {
+    for (const question of ['Chỉ số P/B nói lên điều gì?', 'RSI trên 70 có nghĩa là phải bán không?', 'Giá vốn cổ phiếu tính thế nào?', 'Thị trường giảm mạnh có nên bắt đáy không?'])
+      expect(await choicesFor(question), question).toBe(null);
+  });
+  it('forces a named symbol or index, the page symbol and a follow-up, not ATO/ATC (A14)', async () => {
+    expect(await choicesFor('Giá FPT?')).toBe('required');
+    expect(await choicesFor('VN-Index hôm nay?')).toBe('required');
+    expect(await choicesFor('Tin mới nhất?', { contextSymbol: 'FPT' })).toBe('required');
+    expect(await choicesFor('Thế T+2 thôi?', { previousTurns: [{ question: 'Dự báo FPT?', parts: [{ intent: 'forecast', symbol: 'FPT', horizon: 't5' }] }] })).toBe('required');
+  });
+});

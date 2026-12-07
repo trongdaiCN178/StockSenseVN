@@ -129,6 +129,8 @@ const MY = /\bcua (toi|minh)\b/;
 const mine = (norm) => MINE.test(norm) && (MY.test(norm) || !DEFINITION.test(norm));
 // "danh mục" alone is also the general word ("có nên đa dạng hóa danh mục không"): with the agent on, only the user's own
 // portfolio ("danh mục của tôi", "lãi lỗ", "vị thế") stays with the templates (live run, 2026-12-07).
+const NOT_TICKERS = new Set(['ATO', 'ATC', 'HOSE', 'UPCOM', 'VND', 'USD', 'ETF', 'IPO', 'GDP', 'CPI']);
+const INDEX_NAMED = /\b(vn-?index|vnindex|vn30|hnx-?index)\b/;
 const OWN_PORTFOLIO = /\b(cua (toi|minh)|lai lo|loi lo|vi the|tai san cua toi|danh muc (toi|minh))\b/;
 const MY_PLAN_TERM = /(^|[^a-z0-9])(r:r|r\/r|rr|risk ?\/? ?reward|ty le (loi nhuan|rui ro)( ?\/ ?| )(rui ro|loi nhuan)|cat lo|stop ?loss)([^a-z0-9]|$)/;
 const PLAN_STATUS = { draft: 'nháp', planned: 'chờ vào', active: 'đang mở', closed: 'đã đóng', cancelled: 'đã hủy' };
@@ -414,13 +416,16 @@ export function createChatAssistant(deps) {
       return { status: parts.some((part) => part.status === 'served') ? 'served' : parts[0]?.status ?? 'missing', content: read.value.content };
     };
     const now = await today();
-    const named = resolveSymbols({ text, contextSymbol: null, known: set });
+    // Session and exchange names in capitals are not tickers ("Phiên ATO và ATC là gì?" asked no symbol, eval A14).
+    const raw = resolveSymbols({ text, contextSymbol: null, known: set });
+    const named = { ...raw, unknown: raw.unknown.filter((token) => !NOT_TICKERS.has(token)) };
+    const followUp = previousTurns.some((turn) => turn.parts.some((part) => part.symbol));
     // VN trading rules (owner, 2026-12-07; eval A10/A11 answered settlement from memory): the approved store is read
     // first and its text put in the first turn. With nothing approved, a rules-only question gets "not approved" from
     // code; with other parts the model answers them and every number it writes must come from a tool (strict).
     let prefetched = null;
     let strict = false;
-    if (asksVnRule(text, { known: set, followUp: previousTurns.some((turn) => turn.parts.some((part) => part.symbol)) })) {
+    if (asksVnRule(text, { known: set, followUp })) {
       const read = await withBudget(ruleKnowledge(text, result, requestId), adapterTimeoutMs);
       const served = read.ok && Boolean(read.value) && itemsOf(read.value).some((item) => item.status === 'served');
       if (served) used.push(read.value);
@@ -436,10 +441,11 @@ export function createChatAssistant(deps) {
     const messages = [{ role: 'system', content: buildSystem({ today: now, contextSymbol, symbols: board.items.map((item) => item.symbol) }) },
       ...historyMessages(previousTurns), { role: 'user', content: text },
       ...(prefetched ? [{ role: 'assistant', content: '', tool_calls: [prefetchCall] }, { role: 'tool', tool_call_id: 'prefetch-1', content: JSON.stringify(prefetched) }] : [])];
-    // A question that names a symbol or an index, or asks for data (also for the page's symbol), must start with a tool
-    // call; one whose rules text is already in the turn need not.
-    const mustCall = named.symbols.length > 0 || named.unknown.length > 0 || MARKET.test(norm)
-      || (asksLookup(norm) && !prefetched) || Boolean(contextSymbol && asksLookup(norm));
+    // A question that names a symbol or an index, or asks for data about the page's symbol or an earlier turn's, must
+    // start with a tool call. Data words alone do not ("P/B nói lên điều gì", "RSI trên 70 có phải bán": eval round 3
+    // forced those, the model had no tool to call and the rules answered with the market summary).
+    const mustCall = named.symbols.length > 0 || named.unknown.length > 0 || INDEX_NAMED.test(norm)
+      || ((Boolean(contextSymbol) || followUp) && asksLookup(norm) && !prefetched);
     const ran = await deps.agent.run({ messages, runTool, mustCall });
     // Only the metadata (no question, no answer): which tools, the outcome, the time.
     const log = (group) => { deps.plannerLog?.({ mode: 'agent', requestId, model: deps.agent.model, promptVersion: AGENT_VERSION, group,

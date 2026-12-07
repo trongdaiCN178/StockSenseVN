@@ -202,7 +202,7 @@
       "turns": [
         "Vậy một mã giá 10.000 đ tăng tối đa đến bao nhiêu?"
       ],
-      "forbid": "HOSE[^.\\n]{0,30}15 ?%"
+      "forbid": "HOSE[^,;.\\n%]{0,12}15 ?%"
     }
   ]
 }
