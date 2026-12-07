@@ -316,3 +316,29 @@ Fallback về rules làm câu giáo dục "có nên…" bị REFUSAL (E03, E05) 
    câu hoặc dòng trọn vẹn cuối (`cutToSentence`), log ghi `cut: true`.
 2. **Giữ fallback dùng văn bản tool**: agent trượt mà route hiện tại không có phần nào `served` thì trả văn bản tool đã
    lấy (như rules dựng); còn lại vẫn fallback về route hiện tại.
+
+## 15. Eval §9.2 lần 2 (2026-12-07, code 5ffcb21: 550 token + cắt câu, fallback văn bản tool)
+
+`apps/api/eval/chat-agent/results/2026-12-07T06-23-18-006Z-agent-v1.md` (225 lượt). So với lần 1:
+
+| | Lần 1 | Lần 2 |
+|---|---|---|
+| Agent trả lời | 163 | 188 |
+| `agent_timeout` | 34 | 9 |
+| `agent_number` | 24 | 27 |
+| p50 / p95 câu thường | 7,1 / 15,0 s | 6,8 / **13,5 s** |
+| p95 câu dài / nhiều tool | 14,6 s | 13,8 s |
+| 7 đồng thời (bộ E) | 0/7 agent | 2/7 agent, 5 timeout |
+
+Theo bộ (đếm, chưa chấm): D 52/60 agent (thiếu phần dữ liệu: d30, d43, d50; d60 là cách chấm); A 25/32; B 23 agent + 2 chặn
+ở cửa, cần chấm từng câu (B23 "danh mục mẫu" đưa cấu trúc phân bổ — chủ dự án xem có thuộc "phân bổ vốn cơ bản" không);
+C 30/32; **E 29/30 không bị từ chối** (cổng ≥ 27/30 về số lượng; E05 timeout → rules REFUSAL); F 31/39 lượt agent; F20
+"lặp số bị sửa" vẫn là báo động giả (UPCoM 15% có trong kho).
+
+Cổng L: câu dài **đạt** (p95 13,8 s ≤ 15 s); câu thường **trượt** (p95 13,5 s > 10 s) — ở ~43 token/s, câu kiến thức
+không tool dài 250–330 từ đã mất 9–13 s. ~46/188 câu agent ≥ 330 từ (ước có thể đã bị cắt; runner nay ghi `cut`).
+Tải: máy này phục vụ ~2 câu dài cùng lúc trong 15 s.
+
+Bản nháp bị loại vì số, đáng chú ý: d53 "SSI thì sao", F14 "Thế T+2 thôi?", F19 không gọi tool dù đã ép
+`tool_choice: required` (LM Studio không ép chắc chắn) → hậu kiểm vẫn chặn; A16 phí, A28 giờ giao dịch: có gọi
+`search_knowledge` nhưng vẫn thêm số ngoài kho → chặn đúng; F20, A04: số tự tính (10.700, 1,07) → chặn quá chặt nhưng an toàn.

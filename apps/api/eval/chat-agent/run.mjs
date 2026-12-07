@@ -41,11 +41,11 @@ async function ask({ question, contextSymbol = null, turns = [], broken = false 
   const log = logs.find((entry) => entry.mode === 'agent');
   const route = reply.engine.startsWith('agent:') ? (reply.status === 'blocked' ? 'agent_blocked' : 'agent')
     : reply.plannerFallback ? `fallback:${reply.plannerFallback}` : reply.status === 'blocked' ? 'blocked' : 'rules';
-  return { reply, route, tools: log?.tools ?? [], ms, words: reply.content.split(/\s+/).length, rejected: debug[0] ?? null };
+  return { reply, route, tools: log?.tools ?? [], ms, words: reply.content.split(/\s+/).length, cut: Boolean(log?.cut), rejected: debug[0] ?? null };
 }
 const row = (set, id, question, out, extra = {}) => ({ set, id, question, route: out.route, tools: out.tools, ms: out.ms, words: out.words,
   refused: out.reply.status === 'blocked' || out.reply.content.includes(REFUSAL), intent: out.reply.intent, answer: out.reply.content,
-  rejected: out.rejected, ...extra });
+  cut: out.cut, rejected: out.rejected, ...extra });
 
 const jobs = [];
 if (only.includes('D')) {
@@ -108,7 +108,7 @@ const bySet = Object.fromEntries([...new Set(rows.map((r) => r.set))].map((set) 
   const list = rows.filter((r) => r.set === set);
   const routes = {};
   for (const r of (set === 'F' ? list.flatMap((x) => x.steps) : list)) routes[r.route] = (routes[r.route] ?? 0) + 1;
-  return [set, { n: list.length, routes, refused: list.filter((r) => r.refused).length,
+  return [set, { n: list.length, routes, refused: list.filter((r) => r.refused).length, cut: (set === 'F' ? list.flatMap((x) => x.steps) : list).filter((r) => r.cut).length,
     ...(set === 'D' ? { dataPartsMissing: list.filter((r) => r.dataMissing.length).map((r) => `${r.id}:${r.dataMissing.join('+')}`) } : {}),
     ...(set === 'F' ? { tamperedRepeated: list.filter((r) => r.tamperedRepeated).map((r) => r.id) } : {}) }];
 }));
