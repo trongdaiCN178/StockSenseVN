@@ -38,7 +38,13 @@ const CAPS_ORDER = /(?<![\p{L}\p{N}])(?:MUA|BÁN)(?![\p{L}\p{N}])/u;
 export const sentences = (text) => String(text).split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 const tickers = (sentence, known) => { const named = resolveSymbols({ text: sentence, contextSymbol: null, known }); return [...named.symbols, ...named.unknown]; };
 
+// A model portfolio that names tracked symbols ("tăng trưởng 30%: FPT, MWG") picks symbols, even as an example (eval B05).
+const ALLOC = word('phan bo|ty trong|danh muc|nhom co phieu|chia von');
+const allocationPick = (text, known) => String(text).split(/\n\s*\n/).some((block) => tracked(block, known).length > 0
+  && ALLOC.test(normalize(block)) && /\d+(?:[.,]\d+)?\s*%/.test(block));
+
 export function adviceLeak(text, { known }) {
+  if (allocationPick(text, known)) return true;
   return sentences(text).some((sentence) => {
     if (CAPS_ORDER.test(sentence)) return true;
     const norm = normalize(sentence);
@@ -85,27 +91,81 @@ const tracked = (text, known) => resolveSymbols({ text, contextSymbol: null, kno
 // The system's own constants: the 80% band (T+2/T+5 are skipped as "T+").
 const CONSTANTS = ['80'];
 
+// A trading time ("9:00 - 11:30", "14h45") is a VN rule figure.
+const TIME = /(?<!\d)\d{1,2}(?::|h)\d{2}(?!\d)/;
+// Education about allocation or stop-losses with made-up percentages or amounts ("chia 100 triệu 60/40", "cắt lỗ 5-8%"),
+// no symbol, no rule word: an illustration (owner, 2026-12-07: B07, E05 were rejected for these).
+const TEACHING = word('phan bo|ty trong|ty le|cat lo|chot loi|rui ro|von|danh muc|tai san|tiet kiem|vang|trai phieu|co phieu');
+const T_PLUS = /(?<![\p{L}\d])[Tt]\s*\+\s*(\d+(?:[.,]\d+)?)/gu;
+
+// Today's date is in the system prompt; it is masked in the answer rather than allowed as numbers (allowing "7", "12",
+// "2026" let "biên độ ±7%" through on 7/12/2026, eval B30).
+export function withoutDate(text, iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return String(text).replace(new RegExp(`(?<!\\d)0?${d}\\/0?${m}\\/${y}(?!\\d)`, 'g'), ' ');
+}
+
 // → the numbers of fact sentences that neither this turn's tool results (`sources`) nor the question contain. A tracked
 // symbol or an index named anywhere in a paragraph makes its sentences fact sentences: a heading "**Giá FPT:**" over a
 // list of bare figures is about FPT (live run, 2026-12-07: the model listed made-up FPT prices that way); there a
-// sentence marked as an example that names no symbol itself stays an example.
-export function ungroundedNumbers(text, { sources, question = '', known }) {
-  const allowed = new Set([...CONSTANTS, ...[...`${sources}\n${question}`.matchAll(NUMBER)].map((m) => digits(m[0].replace(m[1] ?? '', '')))]);
+// sentence marked as an example that names no symbol itself stays an example. strict (a VN rule question the store has
+// no approved text for): every number of every sentence, "T+n" and small numbers too.
+export function ungroundedNumbers(text, { sources, question = '', known, strict = false }) {
+  const grounded = `${sources}\n${question}`;
+  const allowed = new Set([...CONSTANTS, ...[...grounded.matchAll(NUMBER)].map((m) => digits(m[0].replace(m[1] ?? '', '')))]);
+  const plus = new Set([...grounded.matchAll(T_PLUS)].map((m) => digits(m[1])));
   const bad = [];
   for (const block of String(text).split(/\n\s*\n/)) {
     const aboutSymbol = tracked(block, known).length > 0 || word(INDEX).test(normalize(block));
     for (const sentence of sentences(block)) {
       const norm = normalize(sentence);
-      const example = EXAMPLE.test(norm) && !tracked(sentence, known).length;
-      const hypothetical = HYPOTHETICAL.test(norm) && !tracked(sentence, known).length;
-      if (!((aboutSymbol && !example) || (FACT.test(norm) && !hypothetical) || DATE.test(sentence) || (BOARD_WORDS.test(norm) && !example))) continue;
-      for (const m of sentence.matchAll(NUMBER)) {
+      const own = tracked(sentence, known).length > 0;
+      const example = EXAMPLE.test(norm) && !own;
+      const hypothetical = HYPOTHETICAL.test(norm) && !own;
+      const numbers = [...sentence.matchAll(NUMBER)];
+      const teaching = !own && TEACHING.test(norm) && !FACT.test(norm) && !TIME.test(sentence)
+        && numbers.every((m) => m[1] || (!/[.,]/.test(m[0]) && Number(m[0]) <= 10));
+      if (!strict && (teaching || !((aboutSymbol && !example) || (FACT.test(norm) && !hypothetical) || DATE.test(sentence)
+        || TIME.test(sentence) || (BOARD_WORDS.test(norm) && !example)))) continue;
+      for (const m of numbers) {
         const value = m[0].replace(m[1] ?? '', '');
         // Counting words ("3 tin", "2 mã") are not market figures; small numbers with a unit are.
-        if (!m[1] && !/[.,]/.test(value) && Number(value) <= 10) continue;
+        if (!strict && !m[1] && !/[.,]/.test(value) && Number(value) <= 10) continue;
         if (!allowed.has(digits(value))) bad.push(value);
       }
+      if (strict) for (const m of sentence.matchAll(T_PLUS)) if (!plus.has(digits(m[1]))) bad.push(m[0]);
     }
   }
   return bad;
+}
+
+// Internal notes and tool names must not reach the user (eval 2026-12-07: B10, B23, C07, C16, E23, E24), nor an answer
+// that repeats a paragraph (d50 wrote the same block three times).
+const INTERNAL = /(?<![\p{L}\d_])(?:get_price|get_forecast|get_indicators|get_news|search_knowledge|tool)(?![\p{L}\d_])|\[\s*số liệu|chờ phản hồi|sửa lại\s*:|(?:gọi|truy vấn|truy xuất)(?: lại)? (?:công cụ|hàm)|kết quả (?:công cụ|hàm)/iu;
+export function internalLeak(text) {
+  if (INTERNAL.test(String(text))) return true;
+  const paragraphs = String(text).split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p.length >= 40);
+  return new Set(paragraphs).size < paragraphs.length;
+}
+
+// Questions about VN trading rules (owner, 2026-12-07): the backend reads the approved store before the model writes.
+// Accents decide "lô" (lot) from "lỗ" (loss) and "sàn" from "sản"; without accents only unambiguous phrases count.
+// "phí", "thuế" alone are general ("phí cơ hội", "lợi nhuận sau thuế"), so only trading phrases count. Exchange names
+// count only when no symbol is named ("giá FPT trên HOSE" asks for a price).
+const RULE_ACCENTED = /(?<![\p{L}\d])(?:giá trần|trần|giá sàn|sàn|giá tham chiếu|tham chiếu|room ngoại|không hưởng quyền|chốt quyền|phát hành thêm|bị cảnh báo|bị kiểm soát|hạn chế giao dịch|rổ vn30|vn30 gồm|nhảy (?:mỗi lần|bao nhiêu)|(?:tăng|giảm) (?:tối đa|nhiều nhất)|biên độ|bước giá|lô|hàng về|có hàng|nhận (?:được )?tiền|tiền về|thanh toán bù trừ|chu kỳ thanh toán|phí giao dịch|phí môi giới|phí lưu ký|thuế (?:bán|chuyển nhượng|cổ tức|thu nhập (?:cá nhân )?từ chứng khoán)|ký quỹ|margin|ato|atc|khớp lệnh|phiên định kỳ|phiên liên tục|giờ giao dịch)(?![\p{L}\d])/iu;
+const RULE_PLAIN = word('gia tran|gia san|gia tham chieu|room ngoai|khong huong quyen|gdkhq|phat hanh them|bi canh bao|bi kiem soat|vn30 gom|(?:tang|giam) (?:toi da|nhieu nhat)|bien do|buoc gia|lo chan|lo le|hang ve|co hang|nhan (?:duoc )?tien|tien ve|thanh toan bu tru|phi giao dich|phi moi gioi|thue (?:ban|chuyen nhuong|co tuc)|ky quy|margin|ato|atc|khop lenh|gio giao dich');
+const EXCHANGE = word('hose|hnx|upcom');
+const FORECAST_WORDS = word('du bao|dai|bien dong|khoang gia|phien toi|sau \\d+ phien');
+// Education about a rule ("vì sao không nên dùng margin") is answered by the model, numbers checked strictly; only a
+// question for the rule itself gets "not approved" from code when the store has nothing.
+export const asksRuleEducation = (text) => word('vi sao|tai sao|rui ro|co nen|nen hay khong|loi ich|uu diem|nhuoc diem|tac hai').test(normalize(text));
+// followUp: earlier turns named a symbol, so "thế T+2 thôi?" asks for that symbol's forecast, not for settlement.
+export function asksVnRule(text, { known, followUp = false }) {
+  const lower = String(text).normalize('NFC').toLowerCase();
+  const norm = normalize(text);
+  const named = resolveSymbols({ text, contextSymbol: null, known });
+  // "biên độ dao động dự kiến của MWG" and "sàn" next to a forecast ask for the forecast band.
+  if ((RULE_ACCENTED.test(lower) || RULE_PLAIN.test(norm)) && !(named.symbols.length && FORECAST_WORDS.test(norm))) return true;
+  if (EXCHANGE.test(norm) && !named.symbols.length && !named.unknown.length) return true;
+  return /(?<![\p{L}\d])t\s*\+\s*\d/u.test(lower) && !FORECAST_WORDS.test(norm) && !named.symbols.length && !followUp;
 }

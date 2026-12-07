@@ -13,7 +13,9 @@ export const TOOLS = [
   fn('get_price', 'Giá phiên gần nhất của một mã (đóng/mở cửa, cao/thấp, khối lượng, trần/sàn, thay đổi 1 tuần/1 tháng), '
     + 'hoặc chỉ số thị trường khi symbol là VNINDEX, VN30 hoặc HNX. Dữ liệu cuối ngày.',
   { symbol: { type: 'string', description: 'Mã viết hoa, ví dụ FPT; hoặc VNINDEX/VN30/HNX' } }, ['symbol']),
-  fn('get_forecast', 'Dải giá dự báo 80% và mức biến động T+2/T+5 của tối đa 3 mã. Không dự báo chiều tăng/giảm.',
+  fn('get_forecast', 'Dải giá dự báo 80% và mức biến động T+2/T+5 của tối đa 3 mã. Không dự báo chiều tăng/giảm. '
+    + 'Dùng cho các cách hỏi: "dự báo", "T+2", "T+5", "sau 2 phiên", "sau 5 phiên", "tuần tới", "dải giá", "khoảng giá dự kiến", '
+    + '"biên độ dao động dự kiến", "xu hướng ngắn hạn".',
     { symbols: { ...symbolList('Mã viết hoa'), minItems: 1 },
       horizons: { type: 'array', items: { type: 'string', enum: ['t2', 't5'] }, description: 'Bỏ trống = cả hai' } }, ['symbols']),
   fn('get_indicators', 'Chỉ báo kỹ thuật tính từ giá lịch sử của một mã: RSI(14), MA20, MA50, MACD và đường tín hiệu.',
@@ -28,7 +30,8 @@ export const TOOLS = [
 ];
 const NAMES = new Set(TOOLS.map((tool) => tool.function.name));
 
-// → { ok: true, args } with symbols upper-cased and checked against the board, or { ok: false, message } for the model.
+// → { ok: true, args } with symbols upper-cased and checked against the board, or { ok: false, message, unknown } for the
+// model (unknown: the untracked symbols asked for, so the answer can record them).
 export function checkArgs(name, args, { known }) {
   if (!NAMES.has(name)) return { ok: false, message: `Không có tool ${name}.` };
   if (!args || typeof args !== 'object' || Array.isArray(args)) return { ok: false, message: 'Tham số phải là một object JSON.' };
@@ -45,7 +48,8 @@ export function checkArgs(name, args, { known }) {
     return [...new Set(values.map((value) => symbol(value)))];
   };
   const fail = (message) => ({ ok: false, message });
-  const notTracked = () => fail(`Mã ${unknown.join(', ')} không nằm trong danh sách StockSense đang theo dõi.`);
+  const notTracked = () => ({ ...fail(`Mã ${unknown.join(', ')} không nằm trong danh sách StockSense đang theo dõi.`),
+    unknown: unknown.map((s) => s.trim().toUpperCase()).filter((s) => SYMBOL.test(s)) });
   if (name === 'get_forecast') {
     const symbols = list(args.symbols);
     const horizons = args.horizons ?? [];

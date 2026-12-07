@@ -25,7 +25,7 @@ import { normalize, violatesPolicy } from './policy.js';
 import { writerGate } from './writer/gate.js';
 import { WRITER_REFUSAL, WRITER_VERSION } from './writer/writer.js';
 import { AGENT_VERSION, buildSystem, historyMessages } from './agent/agent.js';
-import { adviceAsk, adviceLeak, fixWeekdays, ungroundedNumbers } from './agent/guard.js';
+import { adviceAsk, adviceLeak, asksRuleEducation, asksVnRule, fixWeekdays, internalLeak, ungroundedNumbers, withoutDate } from './agent/guard.js';
 import { broadCategory, checkArgs, INDEXES } from './agent/tools.js';
 
 export { normalize, violatesPolicy };
@@ -402,7 +402,11 @@ export function createChatAssistant(deps) {
     const used = [];
     const runTool = async (name, args) => {
       const checked = checkArgs(name, args, { known: set });
-      if (!checked.ok) return { status: 'invalid', content: checked.message };
+      if (!checked.ok) {
+        // An untracked symbol asked for is part of the answer ("XYZ không nằm trong danh sách"), as on the rule route.
+        if (checked.unknown?.length) used.push(result('unknown_symbol', checked.message, [], { items: checked.unknown.map((symbol) => ({ intent: 'unknown_symbol', symbol, status: 'missing' })) }));
+        return { status: 'invalid', content: checked.message };
+      }
       const read = await withBudget(handlers[name](checked.args), adapterTimeoutMs);
       if (!read.ok) return { status: 'unavailable', content: 'Chưa truy xuất được dữ liệu này lúc này.' };
       used.push(read.value);
@@ -410,15 +414,37 @@ export function createChatAssistant(deps) {
       return { status: parts.some((part) => part.status === 'served') ? 'served' : parts[0]?.status ?? 'missing', content: read.value.content };
     };
     const now = await today();
-    const messages = [{ role: 'system', content: buildSystem({ today: now, contextSymbol, symbols: board.items.map((item) => item.symbol) }) },
-      ...historyMessages(previousTurns), { role: 'user', content: text }];
-    // A question that names a symbol or an index, or asks for data, must start with a tool call.
     const named = resolveSymbols({ text, contextSymbol: null, known: set });
-    const mustCall = named.symbols.length > 0 || named.unknown.length > 0 || MARKET.test(norm) || asksLookup(norm);
+    // VN trading rules (owner, 2026-12-07; eval A10/A11 answered settlement from memory): the approved store is read
+    // first and its text put in the first turn. With nothing approved, a rules-only question gets "not approved" from
+    // code; with other parts the model answers them and every number it writes must come from a tool (strict).
+    let prefetched = null;
+    let strict = false;
+    if (asksVnRule(text, { known: set, followUp: previousTurns.some((turn) => turn.parts.some((part) => part.symbol)) })) {
+      const read = await withBudget(ruleKnowledge(text, result, requestId), adapterTimeoutMs);
+      const served = read.ok && read.value?.items.some((item) => item.status === 'served');
+      if (served) used.push(read.value);
+      else if (!named.symbols.length && !named.unknown.length && !asksRuleEducation(text)) {
+        deps.plannerLog?.({ mode: 'agent', requestId, model: deps.agent.model, promptVersion: AGENT_VERSION, group: 'rule_not_approved', tools: [], ms: 0 });
+        return { reply: withItems(result('knowledge', `${NOT_APPROVED} Mình không trả lời quy định giao dịch theo trí nhớ.`, [],
+          { items: [{ intent: 'knowledge', status: 'missing', reasonCode: read.ok ? 'not_approved' : read.reason }] })) };
+      } else strict = true;
+      prefetched = { status: served ? 'served' : 'missing', content: served ? read.value.content
+        : 'Kho chưa có nội dung đã duyệt cho phần quy định trong câu hỏi. Không nêu quy định, con số, thời hạn hay mốc giờ nào về phần đó; nói rõ là chưa có nội dung đã duyệt.' };
+    }
+    const prefetchCall = { id: 'prefetch-1', type: 'function', function: { name: 'search_knowledge', arguments: JSON.stringify({ query: text }) } };
+    const messages = [{ role: 'system', content: buildSystem({ today: now, contextSymbol, symbols: board.items.map((item) => item.symbol) }) },
+      ...historyMessages(previousTurns), { role: 'user', content: text },
+      ...(prefetched ? [{ role: 'assistant', content: '', tool_calls: [prefetchCall] }, { role: 'tool', tool_call_id: 'prefetch-1', content: JSON.stringify(prefetched) }] : [])];
+    // A question that names a symbol or an index, or asks for data (also for the page's symbol), must start with a tool
+    // call; one whose rules text is already in the turn need not.
+    const mustCall = named.symbols.length > 0 || named.unknown.length > 0 || MARKET.test(norm)
+      || (asksLookup(norm) && !prefetched) || Boolean(contextSymbol && asksLookup(norm));
     const ran = await deps.agent.run({ messages, runTool, mustCall });
     // Only the metadata (no question, no answer): which tools, the outcome, the time.
     const log = (group) => { deps.plannerLog?.({ mode: 'agent', requestId, model: deps.agent.model, promptVersion: AGENT_VERSION, group,
-      tools: ran.calls.map((call) => `${call.name}:${call.status}`), ms: Math.round(ran.ms ?? 0), ...(ran.cut ? { cut: true } : {}) }); return group === 'served' ? null : { reasonCode: group }; };
+      tools: [...(prefetched ? [`prefetch:${prefetched.status}`] : []), ...ran.calls.map((call) => `${call.name}:${call.status}`)], ms: Math.round(ran.ms ?? 0),
+      ...(ran.cut ? { cut: true } : {}), ...(strict ? { strict: true } : {}) }); return group === 'served' ? null : { reasonCode: group }; };
     // On failure, what the tools served, as the rules render it: the caller uses it only if the route has nothing.
     const failed = (reasonCode, bad = []) => {
       deps.agentDebug?.({ reasonCode, draft: ran.text ?? null, bad }); // eval only (apps/api/eval/chat-agent); never set on the server
@@ -429,11 +455,12 @@ export function createChatAssistant(deps) {
     if (!ran.ok) return failed(ran.reasonCode);
     if (!ran.text) return failed('agent_error');
     const answer = fixWeekdays(ran.text);
+    if (internalLeak(answer)) return failed('agent_leak');
     if (adviceLeak(answer, { known: set })) return failed('agent_advice');
-    // Only this turn's tool results ground a number; earlier turns are client-sent and may be stale or edited.
-    // Today's date is in the system prompt, so it is a source too.
-    const sources = [day(now.date), ...used.map((reply) => reply.content)].join('\n');
-    const bad = ungroundedNumbers(answer, { sources, question: text, known: set });
+    // Only this turn's tool results ground a number; earlier turns are client-sent and may be stale or edited. Today's
+    // date (from the system prompt) is masked, not allowed as numbers.
+    const sources = used.map((reply) => reply.content).join('\n');
+    const bad = ungroundedNumbers(withoutDate(answer, now.date), { sources, question: text, known: set, strict });
     if (bad.length) return failed('agent_number', bad);
     log('served');
     // The forecast notes (direction, demo/experimental) are code's: added when the model left them out.
@@ -448,6 +475,23 @@ export function createChatAssistant(deps) {
     // No tool: general knowledge in the model's words, shown under the owner's label (intent general_finance_open).
     return { reply: withItems(result(lead?.intent ?? 'general_finance_open', content, citations,
       { items: used.length ? used.flatMap(itemsOf) : [{ intent: 'general_finance_open', status: 'served' }] })) };
+  }
+
+  // The approved store's text for a VN rule question: alias match, approved glossary, or the rules category when the
+  // question is broad ("quy định … cơ bản"); never the loose content matches (they gave investor flows for "hàng về").
+  async function ruleKnowledge(query, result, requestId) {
+    const found = await knowledgeAnswer({ query, symbols: [], result, requestId, route: 'agent_prefetch', aliasOnly: true });
+    if (found?.items.some((item) => item.status === 'served')) return found;
+    const term = glossaryTerm(normalize(query));
+    if (term && (term.approved || policy === 'legacy')) return glossaryReply(term, result);
+    if (broadCategory(query) === 'policy') {
+      const hits = knowledge().related({ query, category: 'policy', k: 6 });
+      if (hits.length) {
+        const rendered = renderEvidence(hits.map((hit) => definitionPart(knowledge().entry(hit.id))));
+        return result('knowledge', rendered.content, rendered.citations, { items: rendered.items });
+      }
+    }
+    return found;
   }
 
   // search_knowledge: the store's alias match (with per-symbol data), the approved glossary, then for broad questions the

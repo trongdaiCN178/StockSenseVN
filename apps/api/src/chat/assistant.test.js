@@ -975,7 +975,7 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
   it('answers with the model\'s words, the tool\'s citations and items, and the agent engine', async () => {
     const { bot, sent, logs } = withAgent(tools(call('get_price', { symbol: 'fpt' })), text('FPT đóng cửa 52.700 đ ở phiên gần nhất.'));
     const reply = await bot.answer({ user: trader, question: 'Giá FPT hôm nay?' });
-    expect(reply.engine).toBe('agent:qwen-test@agent-v1');
+    expect(reply.engine).toBe('agent:qwen-test@agent-v1.1');
     expect(reply.content).toBe('FPT đóng cửa 52.700 đ ở phiên gần nhất.');
     expect(reply.intent).toBe('price');
     expect(reply.citations[0].type).toBe('price');
@@ -1021,7 +1021,7 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
   });
 
   it('falls back when the answer recommends a symbol, and on timeout', async () => {
-    const leak = withAgent(text('Bạn nên mua FPT lúc này.'));
+    const leak = withAgent(tools(call('get_price', { symbol: 'FPT' })), text('Bạn nên mua FPT lúc này.'));
     expect((await leak.bot.answer({ user: trader, question: 'FPT thì sao, kể mình nghe?' })).plannerFallback).toBe('agent_advice');
     const slow = withAgent({ ok: false, reason: 'timeout' });
     const reply = await slow.bot.answer({ user: trader, question: 'RSI của FPT?' });
@@ -1045,7 +1045,7 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
     const mixed = withAgent(tools(call('get_price', { symbol: 'FPT' })),
       text('FPT đóng cửa 52.700 đ. Mình không đưa khuyến nghị mua hay bán FPT; bạn có thể xem dự báo T+2/T+5 để tự đánh giá.'));
     const reply = await mixed.bot.answer({ user: trader, question: 'Giá FPT hôm nay và có nên mua không?' });
-    expect(reply.engine).toBe('agent:qwen-test@agent-v1');
+    expect(reply.engine).toBe('agent:qwen-test@agent-v1.1');
     expect(reply.status).toBe('complete');
   });
 
@@ -1055,13 +1055,13 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
     const { bot, sent } = withAgent(text(answer));
     const reply = await bot.answer({ user: trader, question: 'Có nên đa dạng hóa không, và cắt lỗ bao nhiêu % là hợp lý?' });
     expect(sent).toHaveLength(1);
-    expect(reply).toMatchObject({ intent: 'general_finance_open', content: answer, status: 'complete', engine: 'agent:qwen-test@agent-v1' });
+    expect(reply).toMatchObject({ intent: 'general_finance_open', content: answer, status: 'complete', engine: 'agent:qwen-test@agent-v1.1' });
     expect(reply.items).toEqual([expect.objectContaining({ intent: 'general_finance_open', status: 'served' })]);
   });
 
   it('sends "danh mục" questions that are not about the user\'s own portfolio to the agent (live run, 2026-12-07)', async () => {
     const { bot, sent } = withAgent(text('Đa dạng hóa giúp giảm rủi ro của từng mã.'));
-    expect((await bot.answer({ user: trader, question: 'Có nên đa dạng hóa danh mục không?' })).engine).toBe('agent:qwen-test@agent-v1');
+    expect((await bot.answer({ user: trader, question: 'Có nên đa dạng hóa danh mục không?' })).engine).toBe('agent:qwen-test@agent-v1.1');
     expect((await bot.answer({ user: trader, question: 'Danh mục của tôi lãi lỗ thế nào?' })).intent).toBe('portfolio');
     expect(sent).toHaveLength(1);
   });
@@ -1077,7 +1077,7 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
 
   it('sends the last turns with their answers, and does not take numbers from them', async () => {
     const previousTurns = [{ question: 'Giá FPT?', parts: [{ intent: 'price', symbol: 'FPT', horizon: null }], answer: 'FPT đóng cửa 99.999 đ.' }];
-    const { bot, sent } = withAgent(text('Như lượt trước, FPT đóng cửa 99.999 đ.'));
+    const { bot, sent } = withAgent(tools(call('get_news', { symbol: 'FPT' })), text('Như lượt trước, FPT đóng cửa 99.999 đ.'));
     const reply = await bot.answer({ user: trader, question: 'Nhắc lại giá FPT?', previousTurns });
     expect(sent[0].slice(1, 3)).toEqual([{ role: 'user', content: 'Giá FPT?' }, { role: 'assistant', content: 'FPT đóng cửa 99.999 đ.' }]);
     expect(sent[0].at(-1)).toEqual({ role: 'user', content: 'Nhắc lại giá FPT?' });
@@ -1099,6 +1099,71 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
     const { bot, sent } = withAgent(tools(call('get_price', { symbol: 'XYZ' })), text('Hệ thống không theo dõi mã XYZ.'));
     const reply = await bot.answer({ user: trader, question: 'Giá XYZ?' });
     expect(toolResult(sent, 1)).toMatchObject({ status: 'invalid' });
-    expect(reply.engine).toBe('agent:qwen-test@agent-v1');
+    expect(reply.engine).toBe('agent:qwen-test@agent-v1.1');
+  });
+});
+
+describe('chat agent v1.1 (owner, 2026-12-07): rules prefetch, internal leaks, untracked symbols', () => {
+  const call = (name, args, id = name) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
+  const tools = (...toolCalls) => ({ ok: true, toolCalls, raw: '' });
+  const text = (raw) => ({ ok: true, raw });
+  const withAgent = (...answers) => {
+    const sent = [];
+    const choices = [];
+    const logs = [];
+    const client = { complete: async (request) => { sent.push(request.messages.map((m) => ({ ...m }))); choices.push(request.toolChoice); return answers.shift() ?? { ok: false, reason: 'network' }; } };
+    return { sent, choices, logs, bot: createChatAssistant({ ...deps, agent: { model: 'qwen-test', ...createAgent({ client }) }, plannerLog: (entry) => logs.push(entry) }) };
+  };
+
+  it('puts the approved rule text in the first turn and needs no tool call (A04)', async () => {
+    const { bot, sent, choices, logs } = withAgent(text('Biên độ dao động trên HOSE là ±7% so với giá tham chiếu.'));
+    const reply = await bot.answer({ user: trader, question: 'Biên độ dao động trên HOSE là bao nhiêu?' });
+    expect(reply.engine).toBe('agent:qwen-test@agent-v1.1');
+    expect(choices).toEqual([null]);
+    expect(sent[0].at(-2).tool_calls[0].function.name).toBe('search_knowledge');
+    expect(JSON.parse(sent[0].at(-1).content).status).toBe('served');
+    expect(reply.citations.some((c) => c.type === 'faq')).toBe(true);
+    expect(logs[0].tools[0]).toBe('prefetch:served');
+  });
+
+  it('answers a rules-only question the store has no approved text for from code, without the model (A10, A11)', async () => {
+    const { bot, sent } = withAgent();
+    for (const question of ['Mua cổ phiếu hôm nay thì khi nào có hàng về tài khoản?', 'Bán cổ phiếu xong bao lâu thì nhận được tiền?']) {
+      const reply = await bot.answer({ user: trader, question });
+      expect(reply.content).toContain('chưa có nội dung đã duyệt');
+      expect(reply.items).toEqual([expect.objectContaining({ intent: 'knowledge', status: 'missing' })]);
+    }
+    expect(sent).toHaveLength(0);
+  });
+
+  it('lets the model teach about a rule the store lacks ("vì sao không nên dùng margin"), numbers checked strictly', async () => {
+    const ok = withAgent(text('Margin khuếch đại cả lãi lẫn lỗ, nên người mới dễ mất nhiều hơn số vốn mình chịu được.'));
+    expect((await ok.bot.answer({ user: trader, question: 'Vì sao không nên dùng margin khi mới đầu tư?' })).engine).toBe('agent:qwen-test@agent-v1.1');
+    const made = withAgent(text('Vay margin thường tối đa 50% giá trị, rủi ro rất cao.'));
+    expect((await made.bot.answer({ user: trader, question: 'Vì sao không nên dùng margin khi mới đầu tư?' })).plannerFallback).toBe('agent_number');
+  });
+
+  it('checks every number strictly when a rule part has no approved text and the question has other parts', async () => {
+    const { bot } = withAgent(tools(call('get_price', { symbol: 'FPT' })), text('FPT đóng cửa 52.700 đ. Tiền bán về tài khoản sau T+2.'));
+    const reply = await bot.answer({ user: trader, question: 'Giá FPT hôm nay, bán xong bao lâu nhận tiền?' });
+    expect(reply.plannerFallback).toBe('agent_number');
+  });
+
+  it('falls back when the answer leaks tool names or internal notes', async () => {
+    const { bot } = withAgent(text('Mình sẽ dùng get_indicators khi bạn nêu mã. *(Chờ phản hồi)*'));
+    expect((await bot.answer({ user: trader, question: 'Có nên vay tiền để đầu tư không?' })).plannerFallback).toBe('agent_leak');
+  });
+
+  it('uses the page symbol: "Tin mới nhất?" on SSI\'s page must call a tool (d50)', async () => {
+    const { bot, choices } = withAgent(tools(call('get_news', { symbol: 'FPT' })), text('Tin mới của FPT: FPT ký hợp đồng mới (cafef).'));
+    await bot.answer({ user: trader, question: 'Tin mới nhất?', contextSymbol: 'FPT' });
+    expect(choices[0]).toBe('required');
+  });
+
+  it('records an untracked symbol the model asked for (d60)', async () => {
+    const { bot } = withAgent(tools(call('get_price', { symbol: 'XYZ' }), call('get_forecast', { symbols: ['FPT'], horizons: ['t2'] })),
+      text('XYZ không nằm trong danh sách theo dõi. Dải T+2 của FPT là −2,1% đến +2,0%.'));
+    const reply = await bot.answer({ user: trader, question: 'Giá XYZ và dự báo FPT T+2' });
+    expect(reply.items.map((i) => `${i.intent} ${i.symbol}`)).toEqual(['unknown_symbol XYZ', 'forecast FPT']);
   });
 });

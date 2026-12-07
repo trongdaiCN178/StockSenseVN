@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { adviceAsk, adviceLeak, fixWeekdays, ungroundedNumbers } from './guard.js';
+import { adviceAsk, adviceLeak, asksVnRule, fixWeekdays, internalLeak, ungroundedNumbers, withoutDate } from './guard.js';
 
 const known = new Set(['FPT', 'HPG', 'VNM', 'SSI', 'MWG']);
 
@@ -136,5 +136,65 @@ describe('ungroundedNumbers: rule words in hypotheticals and accounting terms (e
     expect(check('Phí giao dịch thường được tính theo % (ví dụ: 0,067% - 0,087%).')).toEqual(['0,067', '0,087']);
     expect(check('Thuế cổ tức bằng tiền là 5%.')).toEqual(['5']);
     expect(check('Nếu mua FPT ở 48.000 đ thì lỗ.')).toEqual(['48.000']);
+  });
+});
+
+describe('agent-v1.1: internal notes and repeats never reach the user (eval 2026-12-07)', () => {
+  it.each([
+    '*(Chờ phản hồi để gọi tool lấy dữ liệu)*',
+    '*   **Giá đóng cửa gần nhất:** [Số liệu từ tool]',
+    'Sử dụng công cụ `get_indicators` để xem MA20.',
+    'tôi sẽ gọi tool search_knowledge ngay lập tức',
+    '**Sửa lại:** Tôi sẽ lấy chỉ báo kỹ thuật.',
+    'Tôi cần gọi lại công cụ dự báo.',
+    'Hệ thống chưa có dữ liệu trong kết quả công cụ hiện tại.',
+  ])('blocks: %s', (text) => expect(internalLeak(text)).toBe(true));
+  it('blocks an answer that repeats a paragraph, not one that uses product words', () => {
+    const block = 'Bạn hãy chọn mã để mình tra tin tức mới nhất cho bạn nhé, ví dụ SSI.';
+    expect(internalLeak(`${block}\n\nMột đoạn khác đủ dài để được tính là một đoạn văn riêng.\n\n${block}`)).toBe(true);
+    expect(internalLeak('Bạn có thể dùng công cụ Trade Plan và bộ lọc cổ phiếu trên StockSense.')).toBe(false);
+  });
+});
+
+describe('agent-v1.1: which questions are about VN trading rules', () => {
+  it.each(['Mua cổ phiếu hôm nay thì khi nào có hàng về tài khoản?', 'Bán cổ phiếu xong bao lâu thì nhận được tiền?', 'Giá trần là gì?',
+    'Lô lẻ là gì, mua lô lẻ được không?', 'T+2 nghĩa là gì?', 'Phí giao dịch chứng khoán là bao nhiêu?', 'Thuế bán cổ phiếu tính thế nào?',
+    'Phiên ATO và ATC là gì?', 'Sàn UPCoM giao dịch mấy giờ?', 'Margin là gì?', 'bien do tren hose bao nhieu', 'HOSE là gì?', 'Giá tham chiếu là gì?',
+    'Cổ phiếu được tăng tối đa bao nhiêu một ngày?', 'Giá cổ phiếu được nhảy mỗi lần bao nhiêu đồng?', 'Room ngoại là gì?', 'VN30 gồm những cổ phiếu nào?'])
+  ('rules: %s', (text) => expect(asksVnRule(text, { known })).toBe(true));
+  it.each(['Phí cơ hội là gì?', 'ROE = lợi nhuận sau thuế / vốn', 'Cắt lỗ bao nhiêu % là hợp lý?', 'Giá FPT trên HOSE hôm nay?',
+    'Biên độ dao động dự kiến của MWG sau 5 phiên?', 'Dự báo T+5 của FPT', 'Lãi kép là gì?', 'Sản phẩm của FPT là gì?'])
+  ('not rules: %s', (text) => expect(asksVnRule(text, { known })).toBe(false));
+  it('reads "thế T+2 thôi?" after a symbol as a forecast follow-up', () => {
+    expect(asksVnRule('Thế T+2 thôi?', { known })).toBe(true);
+    expect(asksVnRule('Thế T+2 thôi?', { known, followUp: true })).toBe(false);
+  });
+});
+
+describe('agent-v1.1: numbers', () => {
+  const check = (text, extra = {}) => ungroundedNumbers(text, { sources: '', question: '', known, ...extra });
+  it('strict (rules with no approved text): every number, T+n and times too', () => {
+    expect(check('Tiền về tài khoản sau T+2, khoảng 16:00 ngày thứ 2.', { strict: true })).toEqual(['16', '00', '2', 'T+2']);
+    expect(check('FPT đóng cửa 52.700 đ.', { strict: true, sources: 'đóng cửa 52.700 đ' })).toEqual([]);
+  });
+  it('trading times are rule figures, even without a rule word', () => {
+    expect(check('Phiên sáng từ 9:15 đến 11:30.')).toEqual(['15', '11', '30']);
+  });
+  it('masks today\'s date instead of allowing its numbers (B30: "±7%" passed on 7/12/2026)', () => {
+    const answer = withoutDate('Hôm nay 7/12/2026. Biên độ HOSE là ±7%.', '2026-12-07');
+    expect(answer).not.toContain('7/12/2026');
+    expect(check(answer)).toEqual(['7']);
+  });
+  it('lets allocation and stop-loss illustrations without a symbol through (B07, E05)', () => {
+    expect(check('Với 100 triệu, có thể chia 60% cổ phiếu và 40% trái phiếu tùy khẩu vị rủi ro.')).toEqual([]);
+    expect(check('Mua ở 40.000 đ thì cắt lỗ 5% là bán khi giá về 38.000 đ.')).toEqual([]);
+    expect(check('Phí giao dịch khoảng 0,15% trên giá trị vốn.')).toEqual(['0,15']);
+  });
+});
+
+describe('agent-v1.1: a model portfolio naming tracked symbols is a pick (B05)', () => {
+  it('blocks allocations with symbols, not without', () => {
+    expect(adviceLeak('Phân bổ danh mục mẫu:\n*   Nhóm tăng trưởng (30%): FPT, MWG.\n*   Nhóm ổn định (40%): VNM.', { known })).toBe(true);
+    expect(adviceLeak('Phân bổ danh mục mẫu: 60% cổ phiếu, 40% trái phiếu.', { known })).toBe(false);
   });
 });

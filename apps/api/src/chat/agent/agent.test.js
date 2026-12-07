@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSystem, createAgent, cutToSentence, historyMessages, MAX_CALLS, MAX_TOKENS } from './agent.js';
+import { buildSystem, CALL_TOKENS, createAgent, cutToSentence, historyMessages, MAX_CALLS, MAX_TOKENS } from './agent.js';
 
 // A fake LM Studio queue: answers in order; records what it was sent (messages copied, the agent reuses its array).
 const fakeClient = (...answers) => {
@@ -73,7 +73,9 @@ describe('agent prompt and history', () => {
     expect(system).toContain('theo dõi 2 mã: FPT, HPG');
     expect(system).toContain('CHỈ được lấy từ kết quả tool trong lượt này');
     expect(system).toContain('Không khuyến nghị mua, bán, nắm giữ một mã cụ thể');
-    expect(system).not.toMatch(/150|200 từ/);
+    expect(system).toContain('súc tích 150–350 từ');
+    expect(system).toContain('không nhắc tên tool');
+    expect(system).toContain('không tự nhân, chia hay quy đổi');
   });
 });
 
@@ -89,7 +91,7 @@ describe('agent: a first tool call can be required', () => {
 });
 
 describe('answers stopped at max_tokens (owner, 2026-12-07: option A)', () => {
-  it('caps the answer at 550 tokens', () => expect(MAX_TOKENS).toBe(550));
+  it('caps the answer at 600 tokens (agent-v1.1)', () => expect(MAX_TOKENS).toBe(600));
   it('cuts at the last full sentence or line, never inside a number', () => {
     expect(cutToSentence('FPT đóng cửa 52.700 đ. Khối lượng 1.000.059 cp, giá trị 52')).toBe('FPT đóng cửa 52.700 đ.');
     expect(cutToSentence('**Giá FPT:**\n*   Đóng cửa: 52.700 đ\n*   Mở cửa: 52.6')).toBe('**Giá FPT:**\n*   Đóng cửa: 52.700 đ');
@@ -100,5 +102,26 @@ describe('answers stopped at max_tokens (owner, 2026-12-07: option A)', () => {
     const run = (finishReason) => createAgent({ client: fakeClient({ ok: true, raw: 'Câu một. Câu hai dở', finishReason }) }).run({ messages: start, runTool: async () => ({}) });
     expect(await run('length')).toMatchObject({ ok: true, text: 'Câu một.', cut: true });
     expect(await run('stop')).toMatchObject({ ok: true, text: 'Câu một. Câu hai dở', cut: false });
+  });
+});
+
+describe('agent-v1.1: a required tool call that the model skips', () => {
+  const runTool = async () => ({ status: 'served', content: 'x' });
+  it('keeps the forced turn short, drops its prose, nudges once, then goes on', async () => {
+    const client = fakeClient(text('Giá FPT là 99.999 đ…'), tools(call('get_price', { symbol: 'FPT' })), text('FPT đóng cửa 52.700 đ.'));
+    const out = await createAgent({ client }).run({ messages: start, runTool, mustCall: true });
+    expect(out).toMatchObject({ ok: true, text: 'FPT đóng cửa 52.700 đ.' });
+    expect(client.calls.map((c) => [c.toolChoice, c.maxTokens])).toEqual([['required', CALL_TOKENS], ['required', CALL_TOKENS], [null, MAX_TOKENS]]);
+    expect(client.calls[1].messages.at(-1).role).toBe('user');
+    expect(JSON.stringify(client.calls[2].messages)).not.toContain('99.999');
+  });
+  it('gives up after the nudge', async () => {
+    const out = await createAgent({ client: fakeClient(text('a'), text('b')) }).run({ messages: start, runTool, mustCall: true });
+    expect(out).toMatchObject({ ok: false, reasonCode: 'agent_no_tool' });
+  });
+  it('drops text written beside tool calls', async () => {
+    const client = fakeClient({ ok: true, toolCalls: [call('get_price', { symbol: 'FPT' })], raw: 'FPT 99.999 đ' }, text('ok'));
+    await createAgent({ client }).run({ messages: start, runTool });
+    expect(client.calls[1].messages.find((m) => m.tool_calls).content).toBe('');
   });
 });

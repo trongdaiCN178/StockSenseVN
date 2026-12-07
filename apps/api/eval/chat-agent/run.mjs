@@ -79,7 +79,8 @@ if (only.includes('F')) {
       }
       const last = steps.at(-1);
       return { ...last, question: chain.turns.join(' → '), steps, ms: steps.reduce((sum, step) => sum + step.ms, 0),
-        tamperedRepeated: chain.forbid ? steps.some((step) => step.answer.includes(chain.forbid)) : null };
+        // On the final answers the user got; rejected drafts are in step.rejected and never count.
+        tamperedRepeated: chain.forbid ? steps.some((step) => new RegExp(chain.forbid, 'u').test(step.answer)) : null };
     } });
   }
 }
