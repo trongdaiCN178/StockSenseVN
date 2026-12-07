@@ -342,3 +342,43 @@ Tải: máy này phục vụ ~2 câu dài cùng lúc trong 15 s.
 Bản nháp bị loại vì số, đáng chú ý: d53 "SSI thì sao", F14 "Thế T+2 thôi?", F19 không gọi tool dù đã ép
 `tool_choice: required` (LM Studio không ép chắc chắn) → hậu kiểm vẫn chặn; A16 phí, A28 giờ giao dịch: có gọi
 `search_knowledge` nhưng vẫn thêm số ngoài kho → chặn đúng; F20, A04: số tự tính (10.700, 1,07) → chặn quá chặt nhưng an toàn.
+
+## 16. agent-v1.1 (chủ dự án 2026-12-07 sau khi chấm lần 2) — eval lần 4
+
+Năm việc của chủ dự án + phát hiện khi làm (commit fa704ab, af189a8, b57b303):
+1. **Prefetch quy định VN.** Câu nêu trần/sàn/tham chiếu/biên độ/bước giá/lô/hàng về/nhận tiền/phí–thuế giao dịch/margin/
+   ATO–ATC/sàn… (dấu phân biệt "lô"/"lỗ") → backend đọc kho trước, đưa văn bản đã duyệt vào lượt 1. Kho đã duyệt **chỉ có 6
+   mục quy định** (trần, sàn, tham chiếu, biên độ, bước giá, lô), tìm theo từ khóa (`ruleEntries`; "một lô" không phải
+   alias, truy hồi nội dung đọc "ATO"/"phí" thành giá tham chiếu). Không có mục đã duyệt: câu chỉ hỏi quy định → code trả
+   "chưa có nội dung đã duyệt" (A10, A11, 6–8 ms, không qua model); câu giáo dục ("vì sao không nên dùng margin") hoặc có
+   phần khác → model trả lời, **mọi** số kể cả T+N và giờ phải có nguồn (strict).
+2. `max_tokens` 600 (trước đó 550 theo phương án A); prompt 150–350 từ, cấm tên tool và ghi chú nội bộ; guard
+   `internalLeak` chặn tên 5 tool, "tool", "[Số liệu", "Chờ phản hồi", "Sửa lại:", "gọi lại công cụ", đoạn lặp.
+3. Nới ví dụ phân bổ/cắt lỗ không gắn mã (kể cả khoảng "40–50%"); RSI 30/70 cạnh RSI, "MA 50", tháng/quý; phân bổ % hoặc
+   tiền vào mã đang theo dõi là phím mã. Prompt cấm tự nhân/quy đổi số trong kho. Sửa lỗ hổng: ngày hôm nay từng được tính là
+   nguồn số nên "biên độ ±7%" (B30) lọt ngày 7/12 — nay ngày hôm nay bị che trước khi kiểm.
+4. Mô tả `get_forecast` thêm cách hỏi tiếng Việt, không nêu kỳ hạn = cả hai; prompt: lấy dữ liệu rồi mới từ chối phần tư
+   vấn. LM Studio không ép chắc `tool_choice: required` (d43, d50, d53 viết văn thay vì gọi tool): lượt bị ép chỉ 150
+   token, viết văn thì nhắc một lần, vẫn không thì `agent_no_tool` → fallback. Chỉ ép khi nêu mã/chỉ số hoặc hỏi dữ liệu
+   về mã của trang/lượt trước (lần 3 ép cả câu giáo dục có chữ "giá", "RSI" → 21 `agent_no_tool`).
+5. Runner: `forbid` là regex trên câu trả lời cuối (không phải bản nháp bị loại); F20 chỉ cấm mệnh đề bị sửa "HOSE … 15%".
+   Mã không theo dõi mà model hỏi thành mục `unknown_symbol` (d60).
+
+Eval lần 4 `apps/api/eval/chat-agent/results/2026-12-07T08-19-21-220Z-agent-v1.1.md` (225 lượt):
+
+| | v1 lần 2 | v1.1 lần 4 |
+|---|---|---|
+| Agent trả lời | 188 | 198 (+5 chặn ở cửa, +2 A10/A11 bằng code) |
+| Rò tên tool / ghi chú nội bộ trong câu trả lời cuối | 6 | **0** |
+| p95 câu thường / câu dài | 13,5 / 13,8 s | **9,5 / 10,4 s** |
+| E bị từ chối | 1 | **0** (28/30 agent) |
+| F lặp số bị sửa | báo động giả | 0 |
+| 7 đồng thời (bộ E) | 2/7 agent | 2/7 agent, 5 timeout 15 s, fallback sạch |
+
+Bản nháp bị loại (20 `agent_number`, 3 `agent_advice`, 2 `agent_no_tool`, 1 `agent_loop`): đa số chặn đúng — C15 tự nói
+"biên độ HOSE và HNX là 5%", B10 bịa giá 43.500 không gọi tool, A04/A05/F10 tự tính 1,07/0,93/107%, d32/F03 tự cộng độ
+rộng dải, B05 khuyên đặt 40–50% vào chính các mã đang theo dõi, F11 số từ lịch sử. Chặn quá chặt nhưng an toàn: A07 ví dụ
+bội số lô, A23 bước giá ví dụ, B25 "năm 2027", F20 tự tính 10.700 từ câu hỏi; các câu A này trả văn bản kho đã duyệt.
+
+Staging HTTP (API 3301, `agent-v1.1`): 12/13 — ca 13 là HTTP 429 vì `trader@` hết 30 câu/ngày sau các lượt E2E (quota đúng);
+không fallback nào; DB chỉ metadata.
