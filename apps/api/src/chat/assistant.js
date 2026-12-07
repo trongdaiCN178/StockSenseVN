@@ -25,7 +25,7 @@ import { normalize, violatesPolicy } from './policy.js';
 import { writerGate } from './writer/gate.js';
 import { WRITER_REFUSAL, WRITER_VERSION } from './writer/writer.js';
 import { AGENT_VERSION, buildSystem, historyMessages } from './agent/agent.js';
-import { adviceAsk, adviceLeak, ungroundedNumbers } from './agent/guard.js';
+import { adviceAsk, adviceLeak, fixWeekdays, ungroundedNumbers } from './agent/guard.js';
 import { broadCategory, checkArgs, INDEXES } from './agent/tools.js';
 
 export { normalize, violatesPolicy };
@@ -379,12 +379,16 @@ export function createChatAssistant(deps) {
       return withItems({ intent: 'advice_request', content: REFUSAL, citations: [], status: 'blocked', filterResult: 'input_blocked', personal: false,
         engine: `agent:${deps.agent.model}@${AGENT_VERSION}`, items: [{ intent: 'advice_request', status: 'refused', reasonCode: null }] });
     }
-    const tried = await agentAnswer({ text, board, set, contextSymbol: input.contextSymbol ?? null, previousTurns: input.previousTurns ?? [], requestId: input.requestId ?? null });
+    const tried = await agentAnswer({ text, norm, board, set, contextSymbol: input.contextSymbol ?? null, previousTurns: input.previousTurns ?? [], requestId: input.requestId ?? null });
     if (tried.reply) return tried.reply;
-    return { ...(await answerRoute(input)), plannerFallback: tried.reasonCode };
+    const route = await answerRoute(input);
+    // The route has nothing ("no data", "unanswered") but the agent's tools served: their text, as the rules render it,
+    // beats "no data" (staging 2026-12-07: a broad rules question fell back to no_data after search_knowledge served).
+    if (tried.served && route.items.every((item) => item.status !== 'served')) return { ...tried.served, plannerFallback: tried.reasonCode };
+    return { ...route, plannerFallback: tried.reasonCode };
   }
 
-  async function agentAnswer({ text, board, set, contextSymbol, previousTurns, requestId }) {
+  async function agentAnswer({ text, norm, board, set, contextSymbol, previousTurns, requestId }) {
     const engine = `agent:${deps.agent.model}@${AGENT_VERSION}`;
     const result = (intent, content, citations = [], extra = {}) => ({ intent, content, citations, status: 'complete', filterResult: 'pass', personal: false, engine, ...extra });
     const handlers = {
@@ -408,21 +412,33 @@ export function createChatAssistant(deps) {
     const now = await today();
     const messages = [{ role: 'system', content: buildSystem({ today: now, contextSymbol, symbols: board.items.map((item) => item.symbol) }) },
       ...historyMessages(previousTurns), { role: 'user', content: text }];
-    const ran = await deps.agent.run({ messages, runTool });
+    // A question that names a symbol or an index, or asks for data, must start with a tool call.
+    const named = resolveSymbols({ text, contextSymbol: null, known: set });
+    const mustCall = named.symbols.length > 0 || named.unknown.length > 0 || MARKET.test(norm) || asksLookup(norm);
+    const ran = await deps.agent.run({ messages, runTool, mustCall });
     // Only the metadata (no question, no answer): which tools, the outcome, the time.
     const log = (group) => { deps.plannerLog?.({ mode: 'agent', requestId, model: deps.agent.model, promptVersion: AGENT_VERSION, group,
       tools: ran.calls.map((call) => `${call.name}:${call.status}`), ms: Math.round(ran.ms ?? 0) }); return group === 'served' ? null : { reasonCode: group }; };
-    if (!ran.ok) return log(ran.reasonCode);
-    if (!ran.text) return log('agent_error');
-    if (adviceLeak(ran.text, { known: set })) return log('agent_advice');
+    // On failure, what the tools served, as the rules render it: the caller uses it only if the route has nothing.
+    const failed = (reasonCode, bad = []) => {
+      deps.agentDebug?.({ reasonCode, draft: ran.text ?? null, bad }); // eval only (apps/api/eval/chat-agent); never set on the server
+      const served = used.filter((reply) => itemsOf(reply).some((item) => item.status === 'served'));
+      return { ...log(reasonCode), served: served.length ? withItems(result(served[0].intent, served.map((reply) => reply.content).join('\n\n'),
+        served.flatMap((reply) => reply.citations), { items: served.flatMap(itemsOf) })) : null };
+    };
+    if (!ran.ok) return failed(ran.reasonCode);
+    if (!ran.text) return failed('agent_error');
+    const answer = fixWeekdays(ran.text);
+    if (adviceLeak(answer, { known: set })) return failed('agent_advice');
     // Only this turn's tool results ground a number; earlier turns are client-sent and may be stale or edited.
     // Today's date is in the system prompt, so it is a source too.
     const sources = [day(now.date), ...used.map((reply) => reply.content)].join('\n');
-    if (ungroundedNumbers(ran.text, { sources, question: text, known: set }).length) return log('agent_number');
+    const bad = ungroundedNumbers(answer, { sources, question: text, known: set });
+    if (bad.length) return failed('agent_number', bad);
     log('served');
     // The forecast notes (direction, demo/experimental) are code's: added when the model left them out.
     const notes = used.filter((reply) => reply.intent === 'forecast').map((reply) => reply.content.split('\n\n').find((part) => part.includes(DIRECTION_NOTE))).filter(Boolean);
-    const content = [ran.text, ...[...new Set(notes)].filter((note) => !ran.text.includes(DIRECTION_NOTE))].join('\n\n');
+    const content = [answer, ...[...new Set(notes)].filter((note) => !answer.includes(DIRECTION_NOTE))].join('\n\n');
     const citations = [];
     for (const citation of used.flatMap((reply) => reply.citations)) {
       const key = citation.ref ?? citation.url ?? `${citation.path}|${citation.label}`;

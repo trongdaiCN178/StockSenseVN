@@ -114,6 +114,12 @@ describe('client: tool calling for the chat agent', () => {
     calls[0].resolve({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '', tool_calls: toolCalls }, finish_reason: 'tool_calls' }] }) });
     expect(await pending).toMatchObject({ ok: true, toolCalls, raw: '' });
     expect(JSON.parse(calls[0].init.body)).toMatchObject({ tools, max_tokens: 900, reasoning_effort: 'none' });
+    expect(JSON.parse(calls[0].init.body).tool_choice).toBeUndefined();
+    const forced = client.complete({ messages: [], tools, toolChoice: 'required', maxTokens: 10 });
+    await until(() => calls.length === 2);
+    calls[1].resolve(reply('x'));
+    await forced;
+    expect(JSON.parse(calls[1].init.body).tool_choice).toBe('required');
   });
   it('returns the text of a turn without tool calls, and sends no tools field when none are given', async () => {
     const { fetch, calls } = controllableFetch();

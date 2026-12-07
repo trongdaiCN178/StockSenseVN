@@ -26,7 +26,7 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
 
   // One call on the shared queue: the planner's plan, the writer's draft and the agent's turns all go through here. With
   // `tools`, a turn that calls tools comes back as { ok, toolCalls, raw } (raw: any text beside the calls).
-  async function complete({ messages, responseFormat = null, tools = null, maxTokens, budgetMs: ownBudgetMs = budgetMs, priority = 'primary' }) {
+  async function complete({ messages, responseFormat = null, tools = null, toolChoice = null, maxTokens, budgetMs: ownBudgetMs = budgetMs, priority = 'primary' }) {
     const start = now();
     const deadline = start + ownBudgetMs;
     const slot = await acquire(priority, deadline);
@@ -38,7 +38,7 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
       body: JSON.stringify({ model, messages, stream: false, temperature: 0, max_tokens: maxTokens, reasoning_effort: 'none',
-        ...(responseFormat ? { response_format: responseFormat } : {}), ...(tools ? { tools } : {}) }),
+        ...(responseFormat ? { response_format: responseFormat } : {}), ...(tools ? { tools } : {}), ...(tools && toolChoice ? { tool_choice: toolChoice } : {}) }),
       signal: controller.signal,
     })).then(async (response) => {
       if (!response.ok) return { ok: false, reason: 'http' };

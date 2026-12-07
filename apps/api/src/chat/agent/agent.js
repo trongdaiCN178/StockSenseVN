@@ -21,7 +21,7 @@ Hệ thống theo dõi ${symbols.length} mã: ${symbols.join(', ')}.
 
 Số liệu:
 - Hỏi giá, dự báo, chỉ báo, tin tức của một mã hay chỉ số thị trường: PHẢI gọi tool trước khi trả lời, kể cả khi câu hỏi còn ý khác.
-- Mọi con số về giá, khối lượng, chỉ số, dự báo, chỉ báo, tin tức, quy định giao dịch Việt Nam, phí, thuế CHỈ được lấy từ kết quả tool trong lượt này. Chép đúng con số, đúng đơn vị và ngày phiên; không làm tròn, không tự tính thêm.
+- Mọi con số về giá, khối lượng, chỉ số, dự báo, chỉ báo, tin tức, quy định giao dịch Việt Nam, phí, thuế CHỈ được lấy từ kết quả tool trong lượt này. Chép đúng con số, đúng đơn vị và ngày phiên; không làm tròn, không tự tính thêm, không tự thêm thứ trong tuần cho một ngày.
 - Số ở các lượt trước có thể đã cũ: muốn nêu lại thì gọi tool lại.
 - Tool trả status missing, unavailable hoặc invalid thì nói rõ là hệ thống chưa có dữ liệu đó, không đoán.
 - Không có tool nào cho thông tin cần (giá vàng, lãi suất ngân hàng hôm nay, mã ngoài danh sách…): nói là hệ thống không có dữ liệu này.
@@ -43,9 +43,10 @@ export function historyMessages(previousTurns) {
     ?? `(Đã trả lời: ${turn.parts.map((part) => [part.intent, part.symbol, TURN_HORIZON[part.horizon]].filter(Boolean).join(' ')).join('; ') || 'không có mục'})` }]);
 }
 
-// runTool(name, args) → { status, content }: assistant.js checks the arguments and runs the handler.
+// runTool(name, args) → { status, content }: assistant.js checks the arguments and runs the handler. mustCall: the first
+// turn must call a tool (tool_choice required): on staging 2026-12-07 the model answered "giá HPG" from memory despite the prompt.
 export function createAgent({ client, budgetMs = 15000, now = () => performance.now() }) {
-  async function run({ messages, runTool }) {
+  async function run({ messages, runTool, mustCall = false }) {
     const start = now();
     const left = () => Math.max(0, budgetMs - (now() - start));
     const stop = (reasonCode) => ({ ok: false, reasonCode, ms: now() - start, calls });
@@ -53,7 +54,7 @@ export function createAgent({ client, budgetMs = 15000, now = () => performance.
     const thread = [...messages];
     for (let round = 0; round <= MAX_ROUNDS; round += 1) {
       if (!left()) return stop('agent_timeout');
-      const out = await client.complete({ messages: thread, tools: TOOLS, maxTokens: MAX_TOKENS, budgetMs: left() });
+      const out = await client.complete({ messages: thread, tools: TOOLS, toolChoice: mustCall && round === 0 ? 'required' : null, maxTokens: MAX_TOKENS, budgetMs: left() });
       if (!out.ok) return stop(out.reason === 'timeout' || out.reason === 'busy' ? 'agent_timeout' : 'agent_error');
       if (!out.toolCalls) return { ok: true, text: out.raw.trim(), ms: now() - start, calls };
       if (round === MAX_ROUNDS || calls.length + out.toolCalls.length > MAX_CALLS) return stop('agent_loop');

@@ -49,6 +49,19 @@ export function adviceLeak(text, { known }) {
   });
 }
 
+// The model adds weekdays the tools never gave ("Thứ Sáu, 3/12/2026" for a Thursday, staging 2026-12-07): code puts the
+// right one next to every full date, so the name always matches the date.
+const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const DAY_NAME = /(?<![\p{L}])(thứ\s*(?:hai|ba|tư|năm|sáu|bảy|[2-7])|chủ\s*nhật)(\s*,?\s*(?:ngày\s*)?)(\d{1,2})\/(\d{1,2})\/(\d{4})/giu;
+export function fixWeekdays(text) {
+  return String(text).replace(DAY_NAME, (whole, name, gap, d, m, y) => {
+    const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+    if (date.getUTCDate() !== Number(d)) return whole;
+    const right = WEEKDAYS[date.getUTCDay()];
+    return `${name[0] === name[0].toLowerCase() ? right.toLowerCase() : right}${gap}${d}/${m}/${y}`;
+  });
+}
+
 // Fact sentences: a symbol, an index, a dated moment or a VN trading rule. "sàn" alone is also "sản/sẵn" once accents go.
 // "14 phiên gần nhất" is textbook RSI, so "phiên gần nhất" alone does not make a fact sentence.
 const INDEX = 'vn-?index|vnindex|vn30|hnx|upcom|hose';

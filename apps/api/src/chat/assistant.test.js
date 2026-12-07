@@ -964,9 +964,11 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
   const withAgent = (...answers) => {
     const sent = [];
     const logs = [];
-    const client = { complete: async (request) => { sent.push(request.messages.map((m) => ({ ...m }))); return answers.shift() ?? { ok: false, reason: 'network' }; } };
-    const bot = createChatAssistant({ ...deps, agent: { model: 'qwen-test', ...createAgent({ client }) }, plannerLog: (entry) => logs.push(entry) });
-    return { bot, sent, logs };
+    const choices = [];
+    const debug = [];
+    const client = { complete: async (request) => { sent.push(request.messages.map((m) => ({ ...m }))); choices.push(request.toolChoice); return answers.shift() ?? { ok: false, reason: 'network' }; } };
+    const bot = createChatAssistant({ ...deps, agent: { model: 'qwen-test', ...createAgent({ client }) }, plannerLog: (entry) => logs.push(entry), agentDebug: (entry) => debug.push(entry) });
+    return { bot, sent, logs, choices, debug };
   };
   const toolResult = (sent, round) => JSON.parse(sent[round].at(-1).content);
 
@@ -983,6 +985,30 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
     expect(toolResult(sent, 1).content).toContain('52.700');
     expect(logs[0]).toMatchObject({ mode: 'agent', group: 'served', tools: ['get_price:served'] });
     expect(JSON.stringify(logs)).not.toContain('52.700');
+  });
+
+  it('requires a first tool call when the question names a symbol or asks for data, not for general knowledge', async () => {
+    const named = withAgent(tools(call('get_price', { symbol: 'FPT' })), text('FPT đóng cửa 52.700 đ.'));
+    await named.bot.answer({ user: trader, question: 'Nhắc lại giá FPT?' });
+    expect(named.choices).toEqual(['required', null]);
+    const general = withAgent(text('Lãi kép là lãi tính trên cả lãi.'));
+    await general.bot.answer({ user: trader, question: 'Lãi kép là gì?' });
+    expect(general.choices).toEqual([null]);
+  });
+
+  it('answers with what the tools served when the agent fails and the route has nothing (staging, 2026-12-07)', async () => {
+    const { bot, debug } = withAgent(tools(call('search_knowledge', { query: 'quy định giao dịch chứng khoán Việt Nam cơ bản' })),
+      text('Biên độ trên HOSE là 13%, phí giao dịch 0,27%.'));
+    const reply = await bot.answer({ user: trader, question: 'Cho mình biết các quy định giao dịch chứng khoán Việt Nam cơ bản' });
+    expect(reply.plannerFallback).toBe('agent_number');
+    expect(reply.content).toContain('Các mục liên quan nhất trong kho đã duyệt');
+    expect(reply.items.some((item) => item.status === 'served')).toBe(true);
+    expect(debug).toEqual([{ reasonCode: 'agent_number', draft: 'Biên độ trên HOSE là 13%, phí giao dịch 0,27%.', bad: ['13', '0,27'] }]);
+  });
+
+  it('puts the right weekday next to a date the model wrote', async () => {
+    const { bot } = withAgent(text('Hôm nay là Thứ Sáu, 7/12/2026.'));
+    expect((await bot.answer({ user: trader, question: 'Hôm nay ngày gì?' })).content).toBe('Hôm nay là Thứ Hai, 7/12/2026.');
   });
 
   it('falls back to the current route when the model states a number no tool returned', async () => {

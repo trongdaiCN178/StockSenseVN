@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { adviceAsk, adviceLeak, ungroundedNumbers } from './guard.js';
+import { adviceAsk, adviceLeak, fixWeekdays, ungroundedNumbers } from './guard.js';
 
 const known = new Set(['FPT', 'HPG', 'VNM', 'SSI', 'MWG']);
 
@@ -94,5 +94,18 @@ describe('ungroundedNumbers: strict only in fact sentences', () => {
   });
   it('does not take numbers from earlier turns: only this turn\'s tools count', () => {
     expect(ungroundedNumbers('FPT đóng cửa 52.700 đ.', { sources: '', question: '', known })).toEqual(['52.700']);
+  });
+});
+
+describe('fixWeekdays: the weekday next to a full date is code\'s (staging, 2026-12-07)', () => {
+  it('corrects a wrong weekday and keeps the right one, the case and the separator', () => {
+    expect(fixWeekdays('phiên gần nhất, tức là **Thứ Sáu, 3/12/2026**:')).toBe('phiên gần nhất, tức là **Thứ Năm, 3/12/2026**:');
+    expect(fixWeekdays('hôm nay (thứ hai 7/12/2026)')).toBe('hôm nay (thứ hai 7/12/2026)');
+    expect(fixWeekdays('Chủ nhật ngày 7/12/2026')).toBe('Thứ Hai ngày 7/12/2026');
+    expect(fixWeekdays('Thứ 6, 6/12/2026')).toBe('Chủ nhật, 6/12/2026');
+  });
+  it('leaves dates without a weekday and impossible dates alone', () => {
+    expect(fixWeekdays('phiên 3/12/2026')).toBe('phiên 3/12/2026');
+    expect(fixWeekdays('Thứ Hai, 31/2/2026')).toBe('Thứ Hai, 31/2/2026');
   });
 });

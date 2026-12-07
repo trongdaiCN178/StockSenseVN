@@ -76,3 +76,14 @@ describe('agent prompt and history', () => {
     expect(system).not.toMatch(/150|200 từ/);
   });
 });
+
+describe('agent: a first tool call can be required', () => {
+  it('asks for tool_choice required on the first turn only', async () => {
+    const client = fakeClient(tools(call('get_price', { symbol: 'FPT' })), text('ok'));
+    await createAgent({ client }).run({ messages: start, runTool: async () => ({ status: 'served', content: 'x' }), mustCall: true });
+    expect(client.calls.map((c) => c.toolChoice)).toEqual(['required', null]);
+    const free = fakeClient(text('ok'));
+    await createAgent({ client: free }).run({ messages: start, runTool: async () => ({}) });
+    expect(free.calls[0].toolChoice).toBe(null);
+  });
+});
