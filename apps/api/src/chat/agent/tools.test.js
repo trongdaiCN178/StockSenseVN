@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { broadCategory, checkArgs, TOOLS } from './tools.js';
+import { broadCategory, checkArgs, ruleEntries, TOOLS } from './tools.js';
 
 const known = new Map([['FPT', {}], ['HPG', {}], ['VNM', {}], ['SSI', {}]]);
 
@@ -33,4 +33,13 @@ describe('agent tools', () => {
     expect(broadCategory('các chỉ báo kỹ thuật cơ bản')).toBe('indicator');
     expect(broadCategory('lãi kép là gì')).toBe(null);
   });
+});
+
+describe('approved rule entries named by a question (eval 2026-12-07)', () => {
+  it.each([
+    ['Một lô cổ phiếu là bao nhiêu cổ?', ['board-lot']], ['Lô lẻ là gì?', ['board-lot']], ['Giá trần là gì?', ['ceiling-price', 'price-band-limit']],
+    ['Cổ phiếu được tăng tối đa bao nhiêu một ngày?', ['ceiling-price', 'price-band-limit']], ['Giá nhảy mỗi lần bao nhiêu đồng?', ['tick-size']],
+    ['bien do hose', ['price-band-limit']], ['Phát hành thêm thì giá tham chiếu điều chỉnh ra sao?', ['reference-price']],
+    ['Cắt lỗ bao nhiêu % là hợp lý?', []], ['Phiên ATO và ATC là gì?', []], ['Sàn UPCoM giao dịch mấy giờ?', []], ['Phí giao dịch là bao nhiêu?', []],
+  ])('%s → %j', (text, ids) => expect(ruleEntries(text)).toEqual(ids));
 });

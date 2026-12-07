@@ -78,3 +78,19 @@ export function checkArgs(name, args, { known }) {
 const BROAD = [['policy', /(?<![a-z0-9])(?:quy dinh|quy che|quy tac|co che giao dich|luat giao dich|nguyen tac giao dich)(?![a-z0-9])/],
   ['indicator', /(?<![a-z0-9])chi bao(?![a-z0-9])/], ['forecast', /(?<![a-z0-9])du bao(?![a-z0-9])/]];
 export const broadCategory = (query) => BROAD.find(([, re]) => re.test(normalize(query)))?.[0] ?? null;
+
+// The approved VN rule entries by the words that name them (eval 2026-12-07: "một lô" is no alias, and content matching
+// read "ATO" or "phí" as the reference price). Matched on lower case with accents, then without for unambiguous words.
+const RULE_ENTRIES = [
+  [/(?<![\p{L}\d])lô(?![\p{L}\d])|(?<![a-z0-9])lo (?:chan|le)(?![a-z0-9])/u, ['board-lot']],
+  [/(?<![\p{L}\d])(?:giá trần|trần|tăng (?:tối đa|nhiều nhất))(?![\p{L}\d])|(?<![a-z0-9])(?:gia tran|tang (?:toi da|nhieu nhat))(?![a-z0-9])/u, ['ceiling-price', 'price-band-limit']],
+  [/(?<![\p{L}\d])(?:giá sàn|giảm (?:tối đa|nhiều nhất))(?![\p{L}\d])|(?<![a-z0-9])(?:gia san|giam (?:toi da|nhieu nhat))(?![a-z0-9])/u, ['floor-price', 'price-band-limit']],
+  [/(?<![\p{L}\d])tham chiếu(?![\p{L}\d])|(?<![a-z0-9])tham chieu(?![a-z0-9])/u, ['reference-price']],
+  [/(?<![\p{L}\d])biên độ(?![\p{L}\d])|(?<![a-z0-9])bien do(?![a-z0-9])/u, ['price-band-limit']],
+  [/(?<![\p{L}\d])(?:bước giá|nhảy (?:mỗi lần|bao nhiêu))(?![\p{L}\d])|(?<![a-z0-9])(?:buoc gia|nhay (?:moi lan|bao nhieu))(?![a-z0-9])/u, ['tick-size']],
+];
+export function ruleEntries(text) {
+  const lower = String(text).normalize('NFC').toLowerCase();
+  const norm = normalize(text);
+  return [...new Set(RULE_ENTRIES.filter(([re]) => re.test(lower) || re.test(norm)).flatMap(([, ids]) => ids))];
+}

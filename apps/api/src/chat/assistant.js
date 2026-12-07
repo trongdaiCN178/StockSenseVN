@@ -26,7 +26,7 @@ import { writerGate } from './writer/gate.js';
 import { WRITER_REFUSAL, WRITER_VERSION } from './writer/writer.js';
 import { AGENT_VERSION, buildSystem, historyMessages } from './agent/agent.js';
 import { adviceAsk, adviceLeak, asksRuleEducation, asksVnRule, fixWeekdays, internalLeak, ungroundedNumbers, withoutDate } from './agent/guard.js';
-import { broadCategory, checkArgs, INDEXES } from './agent/tools.js';
+import { broadCategory, checkArgs, INDEXES, ruleEntries } from './agent/tools.js';
 
 export { normalize, violatesPolicy };
 
@@ -422,7 +422,7 @@ export function createChatAssistant(deps) {
     let strict = false;
     if (asksVnRule(text, { known: set, followUp: previousTurns.some((turn) => turn.parts.some((part) => part.symbol)) })) {
       const read = await withBudget(ruleKnowledge(text, result, requestId), adapterTimeoutMs);
-      const served = read.ok && read.value?.items.some((item) => item.status === 'served');
+      const served = read.ok && Boolean(read.value) && itemsOf(read.value).some((item) => item.status === 'served');
       if (served) used.push(read.value);
       else if (!named.symbols.length && !named.unknown.length && !asksRuleEducation(text)) {
         deps.plannerLog?.({ mode: 'agent', requestId, model: deps.agent.model, promptVersion: AGENT_VERSION, group: 'rule_not_approved', tools: [], ms: 0 });
@@ -477,11 +477,17 @@ export function createChatAssistant(deps) {
       { items: used.length ? used.flatMap(itemsOf) : [{ intent: 'general_finance_open', status: 'served' }] })) };
   }
 
-  // The approved store's text for a VN rule question: alias match, approved glossary, or the rules category when the
-  // question is broad ("quy định … cơ bản"); never the loose content matches (they gave investor flows for "hàng về").
+  // The approved store's text for a VN rule question: alias match, the approved rule entries the question names, approved
+  // glossary, or the rules category when the question is broad ("quy định … cơ bản"); never loose content matches (they
+  // gave investor flows for "hàng về", the reference price for "ATO").
   async function ruleKnowledge(query, result, requestId) {
     const found = await knowledgeAnswer({ query, symbols: [], result, requestId, route: 'agent_prefetch', aliasOnly: true });
-    if (found?.items.some((item) => item.status === 'served')) return found;
+    if (found && itemsOf(found).some((item) => item.status === 'served')) return found;
+    const named = ruleEntries(query).map((id) => knowledge().entry(id)).filter(Boolean);
+    if (named.length) {
+      const rendered = renderEvidence(named.map((served) => definitionPart(served)));
+      return result('knowledge', rendered.content, rendered.citations, { items: rendered.items });
+    }
     const term = glossaryTerm(normalize(query));
     if (term && (term.approved || policy === 'legacy')) return glossaryReply(term, result);
     if (broadCategory(query) === 'policy') {
@@ -502,7 +508,7 @@ export function createChatAssistant(deps) {
     const found = await knowledgeAnswer({ query, symbols: asked, result, requestId, route: 'agent', sayNotApproved: true });
     // An entry named by alias with no approved text says "chưa duyệt" only when nothing related is approved (live run,
     // 2026-12-07: a broad rules question hit one unapproved alias and missed the six approved rule entries).
-    if (found?.intent === 'knowledge' && found.items.some((item) => item.status === 'served')) return found;
+    if (found?.intent === 'knowledge' && itemsOf(found).some((item) => item.status === 'served')) return found;
     const term = glossaryTerm(normalize(query));
     if (term && (term.approved || policy === 'legacy')) return glossaryReply(term, result);
     const category = broadCategory(query);

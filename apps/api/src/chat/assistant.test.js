@@ -1126,6 +1126,14 @@ describe('chat agent v1.1 (owner, 2026-12-07): rules prefetch, internal leaks, u
     expect(logs[0].tools[0]).toBe('prefetch:served');
   });
 
+  it('finds the approved lot entry for "một lô", and does not crash on a glossary answer (eval round 3)', async () => {
+    const { bot, sent } = withAgent(text('Theo nội dung đã duyệt, một lô chẵn là 100 cổ phiếu.'), text('ok'));
+    await bot.answer({ user: trader, question: 'Một lô cổ phiếu là bao nhiêu cổ?' });
+    expect(JSON.parse(sent[0].at(-1).content).status).toBe('served');
+    await bot.answer({ user: trader, question: 'Lô lẻ là gì, mua lô lẻ được không?' });
+    expect(sent).toHaveLength(2);
+  });
+
   it('answers a rules-only question the store has no approved text for from code, without the model (A10, A11)', async () => {
     const { bot, sent } = withAgent();
     for (const question of ['Mua cổ phiếu hôm nay thì khi nào có hàng về tài khoản?', 'Bán cổ phiếu xong bao lâu thì nhận được tiền?']) {
