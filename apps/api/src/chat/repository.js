@@ -122,16 +122,20 @@ export function validateChatMessage(input) {
 }
 
 // The last turns of this tab's conversation (the client keeps them in sessionStorage), sent so the query planner can read a
-// follow-up ("còn HPG thì sao?"); owner decision 2026-12-05 revising E3. They go to the planner prompt only: never stored,
-// logged or hashed. Each turn is the question and the parts its answer covered, not the answer text.
-export const MAX_PREVIOUS_TURNS = 4;
+// follow-up ("còn HPG thì sao?"); owner decision 2026-12-05 revising E3. They go to the planner and agent prompts only:
+// never stored, logged or hashed. Each turn is the question, the parts its answer covered and, for the agent (owner,
+// 2026-12-07), the answer text cut to MAX_ANSWER_CHARS. The planner reads question and parts only.
+export const MAX_PREVIOUS_TURNS = 6;
+export const MAX_ANSWER_CHARS = 1500;
 const TURN_PART_KEYS = 'horizon,intent,symbol';
 function validatePreviousTurns(turns, invalid) {
   if (turns === undefined) return [];
-  const message = `previousTurns must be at most ${MAX_PREVIOUS_TURNS} of { question, parts: [{ intent, symbol, horizon }] }.`;
+  const message = `previousTurns must be at most ${MAX_PREVIOUS_TURNS} of { question, parts: [{ intent, symbol, horizon }], answer? (≤ ${MAX_ANSWER_CHARS} characters) }.`;
   if (!Array.isArray(turns) || turns.length > MAX_PREVIOUS_TURNS) throw invalid(message);
   return turns.map((turn) => {
-    if (!turn || typeof turn !== 'object' || Object.keys(turn).sort().join() !== 'parts,question' || typeof turn.question !== 'string'
+    const keys = turn && typeof turn === 'object' ? Object.keys(turn).sort().join() : '';
+    if ((keys !== 'parts,question' && keys !== 'answer,parts,question') || typeof turn.question !== 'string'
+      || (keys.startsWith('answer') && (typeof turn.answer !== 'string' || turn.answer.length > MAX_ANSWER_CHARS))
       || !turn.question.trim() || turn.question.length > 500 || !Array.isArray(turn.parts) || turn.parts.length > 8) throw invalid(message);
     const parts = turn.parts.map((part) => {
       if (!part || typeof part !== 'object' || Object.keys(part).sort().join() !== TURN_PART_KEYS || typeof part.intent !== 'string'
@@ -139,7 +143,7 @@ function validatePreviousTurns(turns, invalid) {
         || ![null, 't2', 't5'].includes(part.horizon)) throw invalid(message);
       return { intent: part.intent, symbol: part.symbol, horizon: part.horizon };
     });
-    return { question: turn.question.trim(), parts };
+    return { question: turn.question.trim(), parts, ...(turn.answer?.trim() ? { answer: turn.answer.trim() } : {}) };
   });
 }
 

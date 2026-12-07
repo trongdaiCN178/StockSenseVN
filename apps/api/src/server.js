@@ -27,6 +27,7 @@ import { createChatQuota } from './chat/quota.js';
 import { handleChatMessage } from './chat/send.js';
 import { createPlannerClient } from './chat/planner/client.js';
 import { createWriter } from './chat/writer/writer.js';
+import { createAgent } from './chat/agent/agent.js';
 import { createNotificationPreferencesRepository, createNotificationChannelsRepository, validateNotificationPreferences, hashVerificationCode } from './notifications/repository.js';
 import { emailProviderConfigured, telegramProviderConfigured, sendVerificationEmail, sendPasswordResetEmail, sendRegistrationVerificationEmail, sendAccountAlreadyExistsEmail, sendTestEmail, sendTelegramMessage } from './notifications/providers.js';
 import { ApiError } from './errors.js';
@@ -130,10 +131,23 @@ if (plannerMode !== 'off' && process.env.CHAT_PLANNER_LIVE !== '1'
   && !stagingDatabase) {
   throw new Error('CHAT_PLANNER=shadow|primary outside a _staging database needs CHAT_PLANNER_LIVE=1: real questions go to LM Studio.');
 }
+// Chat agent (spec 2026-12-07-chat-agent-tool-calling-design §8): CHAT_AGENT=off|staging|on, off by default. staging runs
+// only on a _staging database; on outside one needs CHAT_AGENT_LIVE=1. While on, the writer is not used; the planner (if
+// on) and the rules answer when the agent fails. Rollback: CHAT_AGENT=off and restart.
+const agentMode = process.env.CHAT_AGENT || 'off';
+if (!['off', 'staging', 'on'].includes(agentMode)) throw new Error(`CHAT_AGENT must be off, staging or on (got ${agentMode})`);
+if (agentMode === 'staging' && !stagingDatabase) throw new Error('CHAT_AGENT=staging runs only on a _staging database.');
+if (agentMode === 'on' && !stagingDatabase && process.env.CHAT_AGENT_LIVE !== '1') {
+  throw new Error('CHAT_AGENT=on outside a _staging database needs CHAT_AGENT_LIVE=1: customers get model-written answers.');
+}
 const plannerModel = process.env.LMSTUDIO_MODEL || 'qwen/qwen3.5-9b';
-const planner = plannerMode === 'off' ? null : { mode: plannerMode, model: plannerModel,
-  client: createPlannerClient({ baseUrl: process.env.LMSTUDIO_URL || 'http://127.0.0.1:1883', model: plannerModel, apiKey: process.env.LMSTUDIO_API_KEY || null,
-    budgetMs: Number(process.env.CHAT_LLM_BUDGET_MS) || 6000 }) };
+// One LM Studio queue for the planner, the writer and the agent.
+const llmClient = plannerMode === 'off' && agentMode === 'off' ? null
+  : createPlannerClient({ baseUrl: process.env.LMSTUDIO_URL || 'http://127.0.0.1:1883', model: plannerModel, apiKey: process.env.LMSTUDIO_API_KEY || null,
+    budgetMs: Number(process.env.CHAT_LLM_BUDGET_MS) || 6000 });
+const planner = plannerMode === 'off' ? null : { mode: plannerMode, model: plannerModel, client: llmClient };
+const agent = agentMode === 'off' ? null
+  : { model: plannerModel, ...createAgent({ client: llmClient, budgetMs: Number(process.env.CHAT_AGENT_BUDGET_MS) || 15000 }) };
 // Phase 2 writer (spec 2026-12-05-chat-writer-decisions §5.5): CHAT_WRITER=off|staging|on, off by default. staging runs only on a
 // _staging database; on outside one needs CHAT_WRITER_LIVE=1 (the owner grades sets A/B/C first). It reads the planner's
 // plan and shares its LM Studio queue. Rollback: CHAT_WRITER=off and restart.
@@ -144,10 +158,10 @@ if (writerMode === 'staging' && !stagingDatabase) throw new Error('CHAT_WRITER=s
 if (writerMode === 'on' && !stagingDatabase && process.env.CHAT_WRITER_LIVE !== '1') {
   throw new Error('CHAT_WRITER=on outside a _staging database needs CHAT_WRITER_LIVE=1: customers get model-written answers.');
 }
-const writer = writerMode === 'off' ? null
+const writer = writerMode === 'off' || agent ? null
   : { model: plannerModel, ...createWriter({ client: planner.client, budgetMs: Number(process.env.CHAT_WRITER_BUDGET_MS) || 9000 }) };
 const chatAssistant = createChatAssistant({ market: chatMarket, portfolios, plans, journal, watchlist: personalMarketTools, faqDrafts: knowledgeServing.allowDrafts, knowledgePolicy: knowledgeServing.policy,
-  adapterTimeoutMs: Number(process.env.CHAT_ADAPTER_TIMEOUT_MS) || 2000, planner, writer, plannerLog: (entry) => app.log.info({ chatPlanner: entry }, 'chat planner'),
+  adapterTimeoutMs: Number(process.env.CHAT_ADAPTER_TIMEOUT_MS) || 2000, planner, writer, agent, plannerLog: (entry) => app.log.info({ chatPlanner: entry }, 'chat planner'),
   // Metadata only (request id, route, status, entry ids@versions, latency, reason): never the question or the answer.
   knowledgeLog: (entry) => app.log.info({ chatKnowledge: entry }, 'chat knowledge') });
 const notificationPreferences = databaseEnabled ? createNotificationPreferencesRepository(pool) : null;

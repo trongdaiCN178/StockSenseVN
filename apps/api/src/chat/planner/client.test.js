@@ -102,3 +102,30 @@ describe('client.complete: the writer\'s calls share the planner queue', () => {
     expect(await client.complete({ messages: [], maxTokens: 10, budgetMs: 30 })).toMatchObject({ ok: false, reason: 'timeout' });
   });
 });
+
+describe('client: tool calling for the chat agent', () => {
+  it('sends the tools and returns the tool calls of a turn', async () => {
+    const { fetch, calls } = controllableFetch();
+    const client = createPlannerClient({ ...base, fetch });
+    const tools = [{ type: 'function', function: { name: 'get_price', parameters: { type: 'object', properties: {} } } }];
+    const pending = client.complete({ messages: [{ role: 'user', content: 'Giá FPT?' }], tools, maxTokens: 900 });
+    await until(() => calls.length === 1);
+    const toolCalls = [{ id: 'c1', type: 'function', function: { name: 'get_price', arguments: '{"symbol":"FPT"}' } }];
+    calls[0].resolve({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '', tool_calls: toolCalls }, finish_reason: 'tool_calls' }] }) });
+    expect(await pending).toMatchObject({ ok: true, toolCalls, raw: '' });
+    expect(JSON.parse(calls[0].init.body)).toMatchObject({ tools, max_tokens: 900, reasoning_effort: 'none' });
+  });
+  it('returns the text of a turn without tool calls, and sends no tools field when none are given', async () => {
+    const { fetch, calls } = controllableFetch();
+    const client = createPlannerClient({ ...base, fetch });
+    const pending = client.complete({ messages: [], tools: [], maxTokens: 10 });
+    await until(() => calls.length === 1);
+    calls[0].resolve(reply('Xin chào'));
+    expect(await pending).toMatchObject({ ok: true, raw: 'Xin chào' });
+    const plain = client.complete({ messages: [], maxTokens: 10 });
+    await until(() => calls.length === 2);
+    calls[1].resolve(reply('x'));
+    await plain;
+    expect(JSON.parse(calls[1].init.body).tools).toBeUndefined();
+  });
+});

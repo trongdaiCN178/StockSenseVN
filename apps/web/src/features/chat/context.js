@@ -4,10 +4,11 @@ export function contextFromSearch(search) {
   return value && /^[A-Z0-9]{3,5}$/.test(value) ? value : null;
 }
 
-// The last turns of this tab's conversation, sent with a question so the planner can read a follow-up ("còn HPG thì sao?").
-// Only each question and the parts its answer covered; the server checks the same shape (validatePreviousTurns), keeps
-// nothing and logs nothing. Parts that do not fit the shape are left out rather than fail the question.
-export const PREVIOUS_TURNS = 4;
+// The last turns of this tab's conversation, sent with a question so the planner or the agent can read a follow-up ("còn
+// HPG thì sao?"): each question, the parts its answer covered and the answer text cut to ANSWER_CHARS; the server checks
+// the same shape (validatePreviousTurns), keeps nothing and logs nothing. Parts that do not fit are left out.
+export const PREVIOUS_TURNS = 6;
+export const ANSWER_CHARS = 1500;
 const PART = (part) => typeof part?.intent === 'string' && /^[a-z_]{1,40}$/.test(part.intent)
   && (part.symbol == null || /^[A-Z0-9]{3,5}$/.test(part.symbol)) && [undefined, null, 't2', 't5'].includes(part.horizon);
 export function previousTurns(messages) {
@@ -16,7 +17,9 @@ export function previousTurns(messages) {
     const reply = messages[i + 1];
     const question = typeof message.content === 'string' ? message.content.trim().slice(0, 500).trim() : '';
     if (message.role !== 'user' || !question || reply?.role !== 'assistant') return;
-    turns.push({ question, parts: (reply.items ?? []).filter(PART).slice(0, 8).map((part) => ({ intent: part.intent, symbol: part.symbol ?? null, horizon: part.horizon ?? null })) });
+    const answer = typeof reply.content === 'string' ? reply.content.trim().slice(0, ANSWER_CHARS).trim() : '';
+    turns.push({ question, parts: (reply.items ?? []).filter(PART).slice(0, 8).map((part) => ({ intent: part.intent, symbol: part.symbol ?? null, horizon: part.horizon ?? null })),
+      ...(answer ? { answer } : {}) });
   });
   return turns.slice(-PREVIOUS_TURNS);
 }

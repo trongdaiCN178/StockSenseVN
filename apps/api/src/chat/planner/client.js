@@ -24,8 +24,9 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
     });
   };
 
-  // One call on the shared queue: the planner's plan and the writer's draft and check (Phase 2) all go through here.
-  async function complete({ messages, responseFormat = null, maxTokens, budgetMs: ownBudgetMs = budgetMs, priority = 'primary' }) {
+  // One call on the shared queue: the planner's plan, the writer's draft and the agent's turns all go through here. With
+  // `tools`, a turn that calls tools comes back as { ok, toolCalls, raw } (raw: any text beside the calls).
+  async function complete({ messages, responseFormat = null, tools = null, maxTokens, budgetMs: ownBudgetMs = budgetMs, priority = 'primary' }) {
     const start = now();
     const deadline = start + ownBudgetMs;
     const slot = await acquire(priority, deadline);
@@ -37,12 +38,14 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
       body: JSON.stringify({ model, messages, stream: false, temperature: 0, max_tokens: maxTokens, reasoning_effort: 'none',
-        ...(responseFormat ? { response_format: responseFormat } : {}) }),
+        ...(responseFormat ? { response_format: responseFormat } : {}), ...(tools ? { tools } : {}) }),
       signal: controller.signal,
     })).then(async (response) => {
       if (!response.ok) return { ok: false, reason: 'http' };
       const body = await response.json().catch(() => null);
-      const raw = body?.choices?.[0]?.message?.content;
+      const message = body?.choices?.[0]?.message;
+      const raw = message?.content;
+      if (tools && Array.isArray(message?.tool_calls) && message.tool_calls.length) return { ok: true, toolCalls: message.tool_calls, raw: typeof raw === 'string' ? raw : '' };
       return typeof raw === 'string' && raw.trim() ? { ok: true, raw } : { ok: false, reason: 'parse' };
     }, (error) => ({ ok: false, reason: error?.name === 'AbortError' ? 'timeout' : 'network' }));
     request.finally(release);

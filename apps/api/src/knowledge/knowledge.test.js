@@ -545,3 +545,20 @@ describe('glossary version 2 for T+2/T+5, Trade Plan, Journal, Watchlist (drafts
     expect(text('trade-plan')).toContain('Hệ thống không tự đặt lệnh');
   });
 });
+
+describe('related entries for the chat agent\'s broad questions (owner, 2026-12-07)', () => {
+  const kb = createKnowledge();
+  it('browses the category a broad question names instead of finding nothing', () => {
+    expect(kb.retrieve({ query: 'quy định giao dịch chứng khoán Việt Nam cơ bản' }).hits).toEqual([]);
+    const hits = kb.related({ query: 'quy định giao dịch chứng khoán Việt Nam cơ bản', category: 'policy', k: 6 });
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((hit) => kb.entry(hit.id).entry.category === 'policy' && hit.matchedBy === 'related')).toBe(true);
+  });
+  it('without a category, keeps only content matches above the coverage floor, never company profiles', () => {
+    const hits = kb.related({ query: 'cách đặt cắt lỗ' });
+    expect(hits[0].id).toBe('stop-loss');
+    expect(hits.length).toBeLessThanOrEqual(3);
+    expect(kb.related({ query: 'zzzz qqqq' })).toEqual([]);
+    expect(kb.related({ query: 'FPT kinh doanh lĩnh vực gì', k: 50, minCoverage: 0 }).every((hit) => kb.entry(hit.id).entry.category !== 'company')).toBe(true);
+  });
+});

@@ -24,6 +24,9 @@ import { defaultRange } from '../market/nlp-news.js';
 import { normalize, violatesPolicy } from './policy.js';
 import { writerGate } from './writer/gate.js';
 import { WRITER_REFUSAL, WRITER_VERSION } from './writer/writer.js';
+import { AGENT_VERSION, buildSystem, historyMessages } from './agent/agent.js';
+import { adviceAsk, adviceLeak, ungroundedNumbers } from './agent/guard.js';
+import { broadCategory, checkArgs, INDEXES } from './agent/tools.js';
 
 export { normalize, violatesPolicy };
 
@@ -124,6 +127,9 @@ const MINE = /\b(toi|cua minh|minh)\b/;
 const MY = /\bcua (toi|minh)\b/;
 // "Tôi không hiểu Trade Plan" asks what Trade Plan means: a definition question is about the user's data only with "của tôi/của mình".
 const mine = (norm) => MINE.test(norm) && (MY.test(norm) || !DEFINITION.test(norm));
+// "danh mục" alone is also the general word ("có nên đa dạng hóa danh mục không"): with the agent on, only the user's own
+// portfolio ("danh mục của tôi", "lãi lỗ", "vị thế") stays with the templates (live run, 2026-12-07).
+const OWN_PORTFOLIO = /\b(cua (toi|minh)|lai lo|loi lo|vi the|tai san cua toi|danh muc (toi|minh))\b/;
 const MY_PLAN_TERM = /(^|[^a-z0-9])(r:r|r\/r|rr|risk ?\/? ?reward|ty le (loi nhuan|rui ro)( ?\/ ?| )(rui ro|loi nhuan)|cat lo|stop ?loss)([^a-z0-9]|$)/;
 const PLAN_STATUS = { draft: 'nháp', planned: 'chờ vào', active: 'đang mở', closed: 'đã đóng', cancelled: 'đã hủy' };
 const PERSONAL = {
@@ -359,8 +365,98 @@ export function createChatAssistant(deps) {
   // to a forecast ("FPT T+5, mức biến động là gì") stays with the forecast route.
   const symbolData = (hits) => hits.some((hit) => RUNTIME[hit.id]?.needs === 'symbol');
 
+  // Chat agent (spec 2026-12-07-chat-agent-tool-calling-design), when deps.agent is set: everything but other users' data,
+  // the user's own data and the forecast history goes to the agent first; a pure advice ask on a symbol is refused here;
+  // if the agent fails (timeout, error, a code check) the current route answers and plannerFallback says why.
+  async function answer(input) {
+    const text = String(input.question ?? '').trim();
+    const norm = normalize(text);
+    const personal = Object.entries(PERSONAL).some(([kind, test]) => test(norm) && (kind !== 'portfolio' || OWN_PORTFOLIO.test(norm)));
+    if (!deps.agent || OTHER_USER_PATTERNS.some((pattern) => pattern.test(norm)) || personal || HISTORY.test(norm)) return answerRoute(input);
+    const { board, set } = await symbols();
+    // Mixed questions ("Giá FPT hôm nay và có nên mua không?") go to the agent: data plus a refusal, checked on the way out.
+    if (adviceAsk(text, { known: set, contextSymbol: input.contextSymbol ?? null }) && !asksLookup(norm) && !DEFINITION.test(norm)) {
+      return withItems({ intent: 'advice_request', content: REFUSAL, citations: [], status: 'blocked', filterResult: 'input_blocked', personal: false,
+        engine: `agent:${deps.agent.model}@${AGENT_VERSION}`, items: [{ intent: 'advice_request', status: 'refused', reasonCode: null }] });
+    }
+    const tried = await agentAnswer({ text, board, set, contextSymbol: input.contextSymbol ?? null, previousTurns: input.previousTurns ?? [], requestId: input.requestId ?? null });
+    if (tried.reply) return tried.reply;
+    return { ...(await answerRoute(input)), plannerFallback: tried.reasonCode };
+  }
+
+  async function agentAnswer({ text, board, set, contextSymbol, previousTurns, requestId }) {
+    const engine = `agent:${deps.agent.model}@${AGENT_VERSION}`;
+    const result = (intent, content, citations = [], extra = {}) => ({ intent, content, citations, status: 'complete', filterResult: 'pass', personal: false, engine, ...extra });
+    const handlers = {
+      get_price: ({ symbol }) => (INDEXES.includes(symbol) ? marketSummary(result) : price(symbol, result)),
+      get_forecast: ({ symbols: asked, horizons }) => forecastReply({ symbols: asked, unknown: [], fromContext: false, norm: '', faq: null,
+        clauses: asked.map((symbol) => ({ symbol, kinds: ['forecast'], horizons, unsupported: [], leftover: [] })) }, result),
+      get_indicators: ({ symbol }) => technical(symbol, result),
+      get_news: ({ symbol }) => news(symbol, result),
+      search_knowledge: (args) => searchKnowledge(args, result, requestId),
+    };
+    const used = [];
+    const runTool = async (name, args) => {
+      const checked = checkArgs(name, args, { known: set });
+      if (!checked.ok) return { status: 'invalid', content: checked.message };
+      const read = await withBudget(handlers[name](checked.args), adapterTimeoutMs);
+      if (!read.ok) return { status: 'unavailable', content: 'Chưa truy xuất được dữ liệu này lúc này.' };
+      used.push(read.value);
+      const parts = itemsOf(read.value);
+      return { status: parts.some((part) => part.status === 'served') ? 'served' : parts[0]?.status ?? 'missing', content: read.value.content };
+    };
+    const now = await today();
+    const messages = [{ role: 'system', content: buildSystem({ today: now, contextSymbol, symbols: board.items.map((item) => item.symbol) }) },
+      ...historyMessages(previousTurns), { role: 'user', content: text }];
+    const ran = await deps.agent.run({ messages, runTool });
+    // Only the metadata (no question, no answer): which tools, the outcome, the time.
+    const log = (group) => { deps.plannerLog?.({ mode: 'agent', requestId, model: deps.agent.model, promptVersion: AGENT_VERSION, group,
+      tools: ran.calls.map((call) => `${call.name}:${call.status}`), ms: Math.round(ran.ms ?? 0) }); return group === 'served' ? null : { reasonCode: group }; };
+    if (!ran.ok) return log(ran.reasonCode);
+    if (!ran.text) return log('agent_error');
+    if (adviceLeak(ran.text, { known: set })) return log('agent_advice');
+    // Only this turn's tool results ground a number; earlier turns are client-sent and may be stale or edited.
+    // Today's date is in the system prompt, so it is a source too.
+    const sources = [day(now.date), ...used.map((reply) => reply.content)].join('\n');
+    if (ungroundedNumbers(ran.text, { sources, question: text, known: set }).length) return log('agent_number');
+    log('served');
+    // The forecast notes (direction, demo/experimental) are code's: added when the model left them out.
+    const notes = used.filter((reply) => reply.intent === 'forecast').map((reply) => reply.content.split('\n\n').find((part) => part.includes(DIRECTION_NOTE))).filter(Boolean);
+    const content = [ran.text, ...[...new Set(notes)].filter((note) => !ran.text.includes(DIRECTION_NOTE))].join('\n\n');
+    const citations = [];
+    for (const citation of used.flatMap((reply) => reply.citations)) {
+      const key = citation.ref ?? citation.url ?? `${citation.path}|${citation.label}`;
+      if (!citations.some((c) => (c.ref ?? c.url ?? `${c.path}|${c.label}`) === key)) citations.push(citation);
+    }
+    const lead = used.find((reply) => !['clarify', 'unknown_symbol'].includes(reply.intent)) ?? used[0];
+    // No tool: general knowledge in the model's words, shown under the owner's label (intent general_finance_open).
+    return { reply: withItems(result(lead?.intent ?? 'general_finance_open', content, citations,
+      { items: used.length ? used.flatMap(itemsOf) : [{ intent: 'general_finance_open', status: 'served' }] })) };
+  }
+
+  // search_knowledge: the store's alias match (with per-symbol data), the approved glossary, then for broad questions the
+  // closest entries of the category the question names, else the best content matches (owner, 2026-12-07: never "missing"
+  // when the store has related approved text).
+  async function searchKnowledge({ query, symbols: asked, topic }, result, requestId) {
+    if (topic === 'company_profile') return companyReply(asked, result, requestId);
+    const found = await knowledgeAnswer({ query, symbols: asked, result, requestId, route: 'agent', sayNotApproved: true });
+    // An entry named by alias with no approved text says "chưa duyệt" only when nothing related is approved (live run,
+    // 2026-12-07: a broad rules question hit one unapproved alias and missed the six approved rule entries).
+    if (found?.intent === 'knowledge' && found.items.some((item) => item.status === 'served')) return found;
+    const term = glossaryTerm(normalize(query));
+    if (term && (term.approved || policy === 'legacy')) return glossaryReply(term, result);
+    const category = broadCategory(query);
+    let hits = [];
+    try { hits = knowledge().related({ query, category, k: category ? 6 : 3 }); } catch { hits = []; }
+    if (hits.length) {
+      const rendered = renderEvidence(hits.map((hit) => definitionPart(knowledge().entry(hit.id))));
+      return result('knowledge', `Các mục liên quan nhất trong kho đã duyệt (có thể không khớp hoàn toàn câu hỏi):\n${rendered.content}`, rendered.citations, { items: rendered.items });
+    }
+    return found ?? result('knowledge', `${NO_DATA} Kho chưa có nội dung đã duyệt cho câu này.`, [], { items: [{ intent: 'knowledge', status: 'missing', reasonCode: 'not_found' }] });
+  }
+
   // previousTurns: the tab's last turns (repository.validatePreviousTurns), for the planner only; the rules never read them.
-  async function answer({ user, question, contextSymbol = null, previousTurns = [], requestId = null }) {
+  async function answerRoute({ user, question, contextSymbol = null, previousTurns = [], requestId = null }) {
     const text = String(question ?? '').trim();
     let norm = normalize(text);
     let adviceRefused = false;

@@ -110,5 +110,14 @@ export function createRetriever(view, config = DEFAULT_CONFIG) {
     return { status: 'ambiguous', hits: [], ambiguous: [{ span: null, ids: [top.d.entry.id] }], ranked: order };
   }
 
-  return { retrieve, entry: (id) => byId.get(id) ?? null, key: view.key, size: docs.length };
+  // Broad questions from the chat agent ("quy định giao dịch cơ bản"), when retrieve finds nothing: with `category`, that
+  // category's entries, best content match first; without, the best content matches covering at least minCoverage of the
+  // question (idf-weighted). Never company profiles. Served entries only, like retrieve.
+  function related({ query = '', category = null, k = 3, minCoverage = 0.6 } = {}) {
+    const ranked = lexical(phrase(query)).filter((r) => (category ? r.d.entry.category === category : r.coverage >= minCoverage - 1e-9));
+    const rest = category ? docs.filter((d) => d.entry.category === category && !ranked.some((r) => r.d === d)).map((d) => ({ d, score: 0 })) : [];
+    return [...ranked, ...rest].slice(0, k).map((r) => hitOf(r.d, 'related', r.score));
+  }
+
+  return { retrieve, related, entry: (id) => byId.get(id) ?? null, key: view.key, size: docs.length };
 }

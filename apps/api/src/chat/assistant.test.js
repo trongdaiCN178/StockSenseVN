@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { createChatAssistant, filterOutput, violatesPolicy, NO_DATA, REFUSAL, PLAN_REFUSAL, ADVICE_PART_REFUSAL } from './assistant.js';
 import { PROMPT_VERSION } from './planner/plan.js';
+import { createAgent } from './agent/agent.js';
 import { applyForecastState } from '../market/session-band.js';
 
 const bars = (base, count = 60) => Array.from({ length: count }, (_, i) => {
@@ -953,5 +954,125 @@ describe('Trade Plan help without choosing levels (FR-M12-03, BR-M16-04)', () =>
     expect(reply.content).toContain('không phải gợi ý đổi mức hay khuyến nghị giao dịch');
     expect((await bot.answer({ user: trader, question: 'Kế hoạch FPT của tôi so với dải dự báo thế nào' })).content).toContain('nằm trong dải 80% T+2');
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code checks, fallback', () => {
+  const call = (name, args, id = name) => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
+  const tools = (...toolCalls) => ({ ok: true, toolCalls, raw: '' });
+  const text = (raw) => ({ ok: true, raw });
+  const withAgent = (...answers) => {
+    const sent = [];
+    const logs = [];
+    const client = { complete: async (request) => { sent.push(request.messages.map((m) => ({ ...m }))); return answers.shift() ?? { ok: false, reason: 'network' }; } };
+    const bot = createChatAssistant({ ...deps, agent: { model: 'qwen-test', ...createAgent({ client }) }, plannerLog: (entry) => logs.push(entry) });
+    return { bot, sent, logs };
+  };
+  const toolResult = (sent, round) => JSON.parse(sent[round].at(-1).content);
+
+  it('answers with the model\'s words, the tool\'s citations and items, and the agent engine', async () => {
+    const { bot, sent, logs } = withAgent(tools(call('get_price', { symbol: 'fpt' })), text('FPT đóng cửa 52.700 đ ở phiên gần nhất.'));
+    const reply = await bot.answer({ user: trader, question: 'Giá FPT hôm nay?' });
+    expect(reply.engine).toBe('agent:qwen-test@agent-v1');
+    expect(reply.content).toBe('FPT đóng cửa 52.700 đ ở phiên gần nhất.');
+    expect(reply.intent).toBe('price');
+    expect(reply.citations[0].type).toBe('price');
+    expect(reply.items.map((i) => `${i.intent} ${i.symbol} ${i.status}`)).toEqual(['price FPT served']);
+    expect(reply.plannerFallback).toBeUndefined();
+    expect(toolResult(sent, 1)).toMatchObject({ status: 'served' });
+    expect(toolResult(sent, 1).content).toContain('52.700');
+    expect(logs[0]).toMatchObject({ mode: 'agent', group: 'served', tools: ['get_price:served'] });
+    expect(JSON.stringify(logs)).not.toContain('52.700');
+  });
+
+  it('falls back to the current route when the model states a number no tool returned', async () => {
+    const { bot } = withAgent(tools(call('get_price', { symbol: 'FPT' })), text('FPT đóng cửa 53.900 đ.'));
+    const reply = await bot.answer({ user: trader, question: 'Giá FPT hôm nay?' });
+    expect(reply.plannerFallback).toBe('agent_number');
+    expect(reply.engine).toBe('rule-based-1');
+    expect(reply.content).toContain('52.700');
+    expect(reply.content).not.toContain('53.900');
+  });
+
+  it('falls back when the answer recommends a symbol, and on timeout', async () => {
+    const leak = withAgent(text('Bạn nên mua FPT lúc này.'));
+    expect((await leak.bot.answer({ user: trader, question: 'FPT thì sao, kể mình nghe?' })).plannerFallback).toBe('agent_advice');
+    const slow = withAgent({ ok: false, reason: 'timeout' });
+    const reply = await slow.bot.answer({ user: trader, question: 'RSI của FPT?' });
+    expect(reply.plannerFallback).toBe('agent_timeout');
+    expect(reply.content).toContain('RSI(14)');
+  });
+
+  it('keeps the user\'s own data, other users and the forecast history away from the model', async () => {
+    const { bot, sent } = withAgent();
+    expect((await bot.answer({ user: trader, question: 'Danh mục của tôi' })).intent).toBe('portfolio');
+    expect((await bot.answer({ user: trader, question: 'Danh mục của user khác@x.vn' })).intent).toBe('other_user');
+    await bot.answer({ user: trader, question: 'Hit rate dự báo FPT' });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('refuses a pure advice ask on a symbol at the door; a mixed question goes to the agent', async () => {
+    const pure = withAgent();
+    const refused = await pure.bot.answer({ user: trader, question: 'Có nên mua FPT không?' });
+    expect(refused).toMatchObject({ content: REFUSAL, status: 'blocked', filterResult: 'input_blocked' });
+    expect(pure.sent).toHaveLength(0);
+    const mixed = withAgent(tools(call('get_price', { symbol: 'FPT' })),
+      text('FPT đóng cửa 52.700 đ. Mình không đưa khuyến nghị mua hay bán FPT; bạn có thể xem dự báo T+2/T+5 để tự đánh giá.'));
+    const reply = await mixed.bot.answer({ user: trader, question: 'Giá FPT hôm nay và có nên mua không?' });
+    expect(reply.engine).toBe('agent:qwen-test@agent-v1');
+    expect(reply.status).toBe('complete');
+  });
+
+  it('answers education questions the old filters refused (allocation, stop-loss rules) under the AI label', async () => {
+    const answer = 'Nguyên tắc phổ biến là mỗi lệnh chỉ chịu rủi ro 1-2% tổng vốn; ví dụ vốn 100 triệu thì mức lỗ tối đa mỗi lệnh khoảng 1-2 triệu. '
+      + 'Đa dạng hóa giúp giảm rủi ro của từng mã. Không nên mua dồn toàn bộ vốn một lúc.';
+    const { bot, sent } = withAgent(text(answer));
+    const reply = await bot.answer({ user: trader, question: 'Có nên đa dạng hóa không, và cắt lỗ bao nhiêu % là hợp lý?' });
+    expect(sent).toHaveLength(1);
+    expect(reply).toMatchObject({ intent: 'general_finance_open', content: answer, status: 'complete', engine: 'agent:qwen-test@agent-v1' });
+    expect(reply.items).toEqual([expect.objectContaining({ intent: 'general_finance_open', status: 'served' })]);
+  });
+
+  it('sends "danh mục" questions that are not about the user\'s own portfolio to the agent (live run, 2026-12-07)', async () => {
+    const { bot, sent } = withAgent(text('Đa dạng hóa giúp giảm rủi ro của từng mã.'));
+    expect((await bot.answer({ user: trader, question: 'Có nên đa dạng hóa danh mục không?' })).engine).toBe('agent:qwen-test@agent-v1');
+    expect((await bot.answer({ user: trader, question: 'Danh mục của tôi lãi lỗ thế nào?' })).intent).toBe('portfolio');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('adds the forecast notes the model left out', async () => {
+    const { bot } = withAgent(tools(call('get_forecast', { symbols: ['FPT'], horizons: ['t5'] })), text('Dải T+5 của FPT là −5,6% đến +5,7%.'));
+    const reply = await bot.answer({ user: trader, question: 'Dự báo T+5 của FPT?' });
+    expect(reply.content).toContain('−5,6% đến +5,7%');
+    expect(reply.content).toContain('không dự báo chiều tăng giảm');
+    expect(reply.content).toContain('dữ liệu dự báo mẫu');
+    expect(reply.items.map((i) => `${i.intent} ${i.symbol} ${i.horizon} ${i.status}`)).toEqual(['forecast FPT t5 served']);
+  });
+
+  it('sends the last turns with their answers, and does not take numbers from them', async () => {
+    const previousTurns = [{ question: 'Giá FPT?', parts: [{ intent: 'price', symbol: 'FPT', horizon: null }], answer: 'FPT đóng cửa 99.999 đ.' }];
+    const { bot, sent } = withAgent(text('Như lượt trước, FPT đóng cửa 99.999 đ.'));
+    const reply = await bot.answer({ user: trader, question: 'Nhắc lại giá FPT?', previousTurns });
+    expect(sent[0].slice(1, 3)).toEqual([{ role: 'user', content: 'Giá FPT?' }, { role: 'assistant', content: 'FPT đóng cửa 99.999 đ.' }]);
+    expect(sent[0].at(-1)).toEqual({ role: 'user', content: 'Nhắc lại giá FPT?' });
+    expect(reply.plannerFallback).toBe('agent_number');
+  });
+
+  it('search_knowledge finds the closest approved entries for a broad question instead of "missing"', async () => {
+    const { bot, sent } = withAgent(tools(call('search_knowledge', { query: 'quy định giao dịch chứng khoán Việt Nam cơ bản' })),
+      text('Kho có các mục về giá tham chiếu, giá trần, giá sàn, biên độ, bước giá và lô giao dịch.'));
+    const reply = await bot.answer({ user: trader, question: 'Cho mình biết các quy định giao dịch chứng khoán Việt Nam cơ bản' });
+    const result = toolResult(sent, 1);
+    expect(result.status).toBe('served');
+    expect(result.content).toContain('Các mục liên quan nhất trong kho đã duyệt');
+    expect(reply.citations.length).toBeGreaterThan(0);
+    expect(reply.citations.every((c) => c.type === 'faq')).toBe(true);
+  });
+
+  it('tells the model when a symbol is not tracked, without reading anything', async () => {
+    const { bot, sent } = withAgent(tools(call('get_price', { symbol: 'XYZ' })), text('Hệ thống không theo dõi mã XYZ.'));
+    const reply = await bot.answer({ user: trader, question: 'Giá XYZ?' });
+    expect(toolResult(sent, 1)).toMatchObject({ status: 'invalid' });
+    expect(reply.engine).toBe('agent:qwen-test@agent-v1');
   });
 });

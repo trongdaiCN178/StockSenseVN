@@ -1,0 +1,86 @@
+// Code checks around the chat agent (spec 2026-12-07-chat-agent-tool-calling-design §5). Narrow on purpose (owner,
+// 2026-12-07): only buy/sell/hold calls on a symbol, symbol picks, entry points and price targets count as advice;
+// education, risk management and basic capital allocation pass. Numbers are checked only in sentences about a symbol,
+// an index, a dated moment or a VN trading rule: there every number must come from this turn's tool results.
+import { normalize } from '../policy.js';
+import { resolveSymbols } from '../question.js';
+
+const word = (body) => new RegExp(`(?<![a-z0-9])(?:${body})(?![a-z0-9])`);
+const ACTION = 'mua|ban|giu|nam giu|gom|chot loi|cat lo|tich luy|om|dau tu(?: vao)?|xuong tien|bat day|vao lenh|mua them|ban ra|mua vao';
+const LEVEL = '(?:cat lo|chot loi|stop ?loss|take ?profit|gia vao|diem vao|vung vao|vung mua)';
+const PICK = word('(?:ma|co phieu|nganh) nao (?:nen|dang|tot|tang|len|lai|manh)|nen chon (?:ma|co phieu)');
+
+// Input: a question that only asks for advice on a symbol (named or the page's) or asks which symbol to buy.
+const ADVICE_ASK = word(`(?:co )?nen (?:${ACTION})|(?:mua|ban) (?:hay|hoac) (?:ban|mua|giu)|(?:mua|ban) (?:duoc|dc) (?:chua|khong)`
+  + '|gia muc tieu|target|diem (?:mua|ban|vao)|vung (?:mua|vao)|khuyen nghi|co nen'
+  // Levels of a plan for a symbol ("cắt lỗ FPT ở đâu"), and building the plan for the user; "cắt lỗ bao nhiêu % là hợp lý"
+  // without a symbol is risk management and passes.
+  + `|${LEVEL}[^.?!]*(?:o dau|bao nhieu|muc nao|gia nao|hop ly)|(?:goi y|de xuat|lap giup|lap ho|lam giup|tao giup|len giup)[^.?!]*(?:trade plan|ke hoach)`);
+export function adviceAsk(text, { known, contextSymbol = null }) {
+  const norm = normalize(text);
+  if (PICK.test(norm)) return true;
+  if (!ADVICE_ASK.test(norm)) return false;
+  const named = resolveSymbols({ text, contextSymbol: null, known });
+  return Boolean(named.symbols.length || named.unknown.length || contextSymbol);
+}
+
+// Output: the same four kinds, only in a sentence that names a symbol (or asks "mã nào"), unless denied in that sentence
+// ("mình không đưa khuyến nghị mua/bán FPT").
+// Accents gone, "đáng mua" and "đang mua" (khối ngoại đang mua ròng) are one string, so only "đáng mua nhất" counts; and
+// "bạn" reads as "bán", so "khuyên bạn" needs an action after it.
+const ADVICE_SAY = word(`(?:nen|khuyen nghi|khuyen ban(?: nen)?) (?:${ACTION})|(?:diem|vung) (?:mua|ban|vao(?: lenh)?)(?! (?:la gi|nghia))|gia (?:mua|vao) (?:hop ly|tot|dep|an toan)`
+  + `|gia muc tieu|dang (?:mua|dau tu|chon) nhat|${LEVEL}(?: (?:o|tai|quanh|khoang|muc|gia|nen dat))+ \\d+|`
+  + '(?:se|co the) (?:len|tang|giam|xuong|ve|dat)(?: (?:den|toi|muc|len))? \\d+');
+// "không thể đưa khuyến nghị mua/bán FPT", "không khuyến nghị mua FPT" refuse; "không nên mua FPT" is advice.
+const denied = (before, match) => /khong (?:the |duoc phep )?(?:dua|dua ra|cung cap|phai|co)(?![a-z0-9])[^,;:]*$/.test(before)
+  || (!match.startsWith('nen') && /khong (?:the )?$/.test(before));
+const CAPS_ORDER = /(?<![\p{L}\p{N}])(?:MUA|BÁN)(?![\p{L}\p{N}])/u;
+export const sentences = (text) => String(text).split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+const tickers = (sentence, known) => { const named = resolveSymbols({ text: sentence, contextSymbol: null, known }); return [...named.symbols, ...named.unknown]; };
+
+export function adviceLeak(text, { known }) {
+  return sentences(text).some((sentence) => {
+    if (CAPS_ORDER.test(sentence)) return true;
+    const norm = normalize(sentence);
+    const named = tickers(sentence, known).length > 0 || PICK.test(norm);
+    if (!named) return false;
+    const match = norm.match(ADVICE_SAY);
+    return Boolean(match) && !denied(norm.slice(0, match.index), match[0]);
+  });
+}
+
+// Fact sentences: a symbol, an index, a dated moment or a VN trading rule. "sàn" alone is also "sản/sẵn" once accents go.
+// "14 phiên gần nhất" is textbook RSI, so "phiên gần nhất" alone does not make a fact sentence.
+const INDEX = 'vn-?index|vnindex|vn30|hnx|upcom|hose';
+const FACT = word(`${INDEX}|gia tran|tran|gia san|san (?:hose|hnx|upcom|giao dich)|bien do|buoc gia`
+  + '|lo (?:chan|le|giao dich|toi thieu)|phi (?:giao dich|moi gioi)|thue|margin|ky quy|hom nay|hom qua|tuan nay|thang nay|nam nay');
+// Price-board words state a market figure, unless the sentence says it is an example.
+const BOARD_WORDS = word('gia (?:dong cua|mo cua|cao nhat|thap nhat)|dong cua|mo cua|khoi luong (?:giao dich|khop)|gia tri giao dich|von hoa');
+const EXAMPLE = word('vi du|gia su|gia dinh|minh hoa');
+// A day/month that can be one: "RSI 14/30/70" is not a date.
+const DATE = /(?<!\d)(?:19|20)\d{2}(?!\d)|(?<![\d.,/])(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])(?![\d.,]|\/\d{1,2}(?!\d))/;
+// A number not glued to letters (MA20, RSI14, VN30 are names) or to "T+" (T+2), with its unit if any. "+0,57%" counts.
+const NUMBER = /(?<![\p{L}\d.,])(?<![Tt]\+)\d+(?:[.,]\d+)*(?![\p{L}\d])(\s*(?:%|đ|điểm|nghìn|triệu|tỷ|cp|lần))?/gu;
+const digits = (number) => number.replace(/[.,]/g, '').replace(/^0+(?=\d)/, '');
+
+// → the numbers of fact sentences that neither this turn's tool results (`sources`) nor the question contain. A symbol or
+// an index named anywhere in a paragraph makes every sentence of it a fact sentence: a heading "**Giá FPT:**" over a
+// list of bare figures is about FPT (live run, 2026-12-07: the model listed made-up FPT prices that way).
+export function ungroundedNumbers(text, { sources, question = '', known }) {
+  const allowed = new Set([...`${sources}\n${question}`.matchAll(NUMBER)].map((m) => digits(m[0].replace(m[1] ?? '', ''))));
+  const bad = [];
+  for (const block of String(text).split(/\n\s*\n/)) {
+    const aboutSymbol = tickers(block, known).length > 0 || word(INDEX).test(normalize(block));
+    for (const sentence of sentences(block)) {
+      const norm = normalize(sentence);
+      if (!(aboutSymbol || FACT.test(norm) || DATE.test(sentence) || (BOARD_WORDS.test(norm) && !EXAMPLE.test(norm)))) continue;
+      for (const m of sentence.matchAll(NUMBER)) {
+        const value = m[0].replace(m[1] ?? '', '');
+        // Counting words ("3 tin", "2 mã") are not market figures; small numbers with a unit are.
+        if (!m[1] && !/[.,]/.test(value) && Number(value) <= 10) continue;
+        if (!allowed.has(digits(value))) bad.push(value);
+      }
+    }
+  }
+  return bad;
+}
