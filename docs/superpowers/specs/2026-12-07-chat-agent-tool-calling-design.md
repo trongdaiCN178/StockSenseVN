@@ -382,3 +382,11 @@ bội số lô, A23 bước giá ví dụ, B25 "năm 2027", F20 tự tính 10.70
 
 Staging HTTP (API 3301, `agent-v1.1`): 12/13 — ca 13 là HTTP 429 vì `trader@` hết 30 câu/ngày sau các lượt E2E (quota đúng);
 không fallback nào; DB chỉ metadata.
+
+## 17. Production (2026-12-07)
+
+Owner accepted agent-v1.1 for production, including the measured load limit (about 2 long questions at once in 15 s; the
+rest fall back to the planner route). Live tree fast-forwarded to f970fc7, `CHAT_AGENT=on` + `CHAT_AGENT_LIVE=1`, API
+restarted at about 17:00, web rebuilt. Writer flags stay on but are unused while the agent is on. Rollback: `CHAT_AGENT=off`
+and restart the API (planner and writer return; the web client's extra `answer` field is accepted by both). Env backup:
+`~/backups/env-before-chat-agent-2026-12-07`.
