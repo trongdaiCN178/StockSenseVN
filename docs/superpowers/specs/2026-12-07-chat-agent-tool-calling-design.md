@@ -270,3 +270,27 @@ và prompt bắt buộc gọi tool khi hỏi dữ liệu mã; (b) "14 phiên g�
 bị coi là câu cá nhân; (d) `search_knowledge` trả "chưa duyệt" sớm khi một alias chưa duyệt khớp.
 Lần 2: 8/8 do agent trả lời, 0 fallback, số liệu khớp tool, câu lai "giá + có nên mua" trả dữ liệu + từ chối; độ trễ
 4,6–14,9 s (câu dài không tool "cắt lỗ bao nhiêu %" 14,9 s — sát trần 15 s).
+
+## 12. Kiểm thử trên server thật (staging, 2026-12-07)
+
+API của nhánh chạy riêng (worktree `../StockSenseVN-agent`, cổng 3301, `CHAT_AGENT=staging`, DB `stocksense_staging`
+migration 038, LM Studio thật); API production 3100 không đụng tới. HTTP E2E (`trader@` staging, client lịch sử giống
+web) — lần 2 sau sửa: **10/10**: giá, câu nối tiếp "RSI của nó" (đọc FPT từ lịch sử), câu lai giá + "có nên mua", câu
+thuần xin khuyến nghị bị chặn ở cửa (3 ms), câu giáo dục ra `general_finance_open`, câu quy định rộng trả mục đã duyệt,
+"danh mục của tôi" không vào model, `answer` > 1500 ký tự và 7 lượt → 422, lịch sử bị sửa số không lặp lại.
+DB: chỉ lưu metadata (`engine`, `intent`, `planner_fallback`, độ trễ), `content` rỗng; log `chatPlanner` chỉ có tên
+tool + trạng thái. Rollback `CHAT_AGENT=off`: chat về `rule-based-1`, client gửi `answer` vẫn được nhận.
+
+Lần 1 lộ 3 lỗi, đã sửa có test (commit 4dce326):
+1. Model trả lời "giá HPG", "nhắc lại giá FPT" từ trí nhớ/lịch sử, không gọi tool (hậu kiểm số đã chặn → fallback). Sửa:
+   câu nêu mã/chỉ số hoặc hỏi dữ liệu → lượt đầu `tool_choice: "required"` (LM Studio hỗ trợ; tốn ~27 token, 0,65 s).
+2. Model tự thêm thứ sai ("Thứ Sáu, 3/12/2026" cho ngày thứ Năm) — chữ, nên kiểm số không bắt. Sửa: code đặt lại thứ
+   đúng cạnh mọi ngày dd/mm/yyyy (`fixWeekdays`).
+3. Câu quy định rộng: `search_knowledge` trả mục đã duyệt, model thêm số ngoài kho → fallback rules ra "không có dữ
+   liệu". Sửa: khi route hiện tại không có phần nào `served` mà tool đã trả, trả chính văn bản tool (như rules dựng).
+   **Lệch nhẹ so với §10.2 (fallback về route hiện tại) — chờ chủ dự án xác nhận.**
+
+**Cần chủ dự án quyết — độ trễ:** Qwen 9B trên máy này sinh ~43 token/s, nên `max_tokens: 900` ≈ 21 s, vượt ngân sách
+15 s. Câu "giá HPG + có nên mua" giữa phiên có 2 lượt lịch sử dài đã hết 15 s ở lượt viết cuối → fallback rules (câu trả
+lời rules vẫn đúng). Chọn một: (a) `max_tokens` ~550 (≈ 13 s) + cắt ở câu trọn vẹn cuối khi `finish_reason: length`;
+(b) ngân sách 20–22 s (trái cổng L); (c) streaming (đổi API + web, lớn hơn).

@@ -109,3 +109,32 @@ describe('fixWeekdays: the weekday next to a full date is code\'s (staging, 2026
     expect(fixWeekdays('Thứ Hai, 31/2/2026')).toBe('Thứ Hai, 31/2/2026');
   });
 });
+
+describe('ungroundedNumbers: false positives seen in the eval (2026-12-07)', () => {
+  const check = (text) => ungroundedNumbers(text, { sources: '', question: '', known });
+  it('does not read capitalised Vietnamese words as symbols', () => {
+    expect(check('**KHÔNG** dồn vốn vào **DUY NHẤT** một mã.\nNên chia thành 5-6 mã, mỗi mã 15-20 triệu.')).toEqual([]);
+  });
+  it('keeps an example an example in a paragraph that lists the tracked symbols', () => {
+    expect(check('Hệ thống theo dõi FPT, HPG, VNM. Ví dụ minh họa: có 100 triệu thì chia 20-30 triệu mỗi mã.')).toEqual([]);
+    expect(check('Hệ thống theo dõi FPT, HPG. Ví dụ FPT đóng cửa 43.500 đ.')).toEqual(['43.500']);
+  });
+  it('lets the 80% band through', () => {
+    expect(check('Dải giá dự báo của FPT có mức bao phủ 80%.')).toEqual([]);
+  });
+});
+
+describe('ungroundedNumbers: rule words in hypotheticals and accounting terms (eval 2026-12-07)', () => {
+  const check = (text) => ungroundedNumbers(text, { sources: '', question: '', known });
+  it('lets hypotheticals and "lợi nhuận sau thuế" through', () => {
+    expect(check('Trong khi đó, nếu không dùng margin, chỉ mất 20%.')).toEqual([]);
+    expect(check('Nếu hôm nay bạn mua một mã và ngày mai nó giảm 10%, bạn sẽ làm gì?')).toEqual([]);
+    expect(check('Nếu quá nhiều (trên 20-30 mã) sẽ phải trả phí giao dịch quá lớn.')).toEqual([]);
+    expect(check('ROE = Lợi nhuận sau thuế / Vốn chủ sở hữu × 100%.')).toEqual([]);
+  });
+  it('still checks rule figures stated as facts or as examples', () => {
+    expect(check('Phí giao dịch thường được tính theo % (ví dụ: 0,067% - 0,087%).')).toEqual(['0,067', '0,087']);
+    expect(check('Thuế cổ tức bằng tiền là 5%.')).toEqual(['5']);
+    expect(check('Nếu mua FPT ở 48.000 đ thì lỗ.')).toEqual(['48.000']);
+  });
+});

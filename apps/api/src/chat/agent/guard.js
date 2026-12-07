@@ -66,27 +66,39 @@ export function fixWeekdays(text) {
 // "14 phiên gần nhất" is textbook RSI, so "phiên gần nhất" alone does not make a fact sentence.
 const INDEX = 'vn-?index|vnindex|vn30|hnx|upcom|hose';
 const FACT = word(`${INDEX}|gia tran|tran|gia san|san (?:hose|hnx|upcom|giao dich)|bien do|buoc gia`
-  + '|lo (?:chan|le|giao dich|toi thieu)|phi (?:giao dich|moi gioi)|thue|margin|ky quy|hom nay|hom qua|tuan nay|thang nay|nam nay');
+  + '|lo (?:chan|le|giao dich|toi thieu)|phi (?:giao dich|moi gioi)|(?<!(?:sau|truoc) )thue|margin|ky quy|hom nay|hom qua|tuan nay|thang nay|nam nay');
 // Price-board words state a market figure, unless the sentence says it is an example.
 const BOARD_WORDS = word('gia (?:dong cua|mo cua|cao nhat|thap nhat)|dong cua|mo cua|khoi luong (?:giao dich|khop)|gia tri giao dich|von hoa');
 const EXAMPLE = word('vi du|gia su|gia dinh|minh hoa');
+// "Nếu hôm nay bạn mua một mã và nó giảm 10%" is a hypothetical, even beside a rule word; "ví dụ: phí 0,067%" is not
+// (eval A16 made fees up that way), so only conditionals count here.
+const HYPOTHETICAL = word('neu|gia su');
 // A day/month that can be one: "RSI 14/30/70" is not a date.
 const DATE = /(?<!\d)(?:19|20)\d{2}(?!\d)|(?<![\d.,/])(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])(?![\d.,]|\/\d{1,2}(?!\d))/;
 // A number not glued to letters (MA20, RSI14, VN30 are names) or to "T+" (T+2), with its unit if any. "+0,57%" counts.
 const NUMBER = /(?<![\p{L}\d.,])(?<![Tt]\+)\d+(?:[.,]\d+)*(?![\p{L}\d])(\s*(?:%|đ|điểm|nghìn|triệu|tỷ|cp|lần))?/gu;
 const digits = (number) => number.replace(/[.,]/g, '').replace(/^0+(?=\d)/, '');
 
-// → the numbers of fact sentences that neither this turn's tool results (`sources`) nor the question contain. A symbol or
-// an index named anywhere in a paragraph makes every sentence of it a fact sentence: a heading "**Giá FPT:**" over a
-// list of bare figures is about FPT (live run, 2026-12-07: the model listed made-up FPT prices that way).
+// Tracked symbols only (owner: "câu gắn mã theo dõi"): the model writes Vietnamese words in capitals for emphasis ("DUY
+// NHẤT", "TRONG"), which read as untracked tickers (eval 2026-12-07).
+const tracked = (text, known) => resolveSymbols({ text, contextSymbol: null, known }).symbols;
+// The system's own constants: the 80% band (T+2/T+5 are skipped as "T+").
+const CONSTANTS = ['80'];
+
+// → the numbers of fact sentences that neither this turn's tool results (`sources`) nor the question contain. A tracked
+// symbol or an index named anywhere in a paragraph makes its sentences fact sentences: a heading "**Giá FPT:**" over a
+// list of bare figures is about FPT (live run, 2026-12-07: the model listed made-up FPT prices that way); there a
+// sentence marked as an example that names no symbol itself stays an example.
 export function ungroundedNumbers(text, { sources, question = '', known }) {
-  const allowed = new Set([...`${sources}\n${question}`.matchAll(NUMBER)].map((m) => digits(m[0].replace(m[1] ?? '', ''))));
+  const allowed = new Set([...CONSTANTS, ...[...`${sources}\n${question}`.matchAll(NUMBER)].map((m) => digits(m[0].replace(m[1] ?? '', '')))]);
   const bad = [];
   for (const block of String(text).split(/\n\s*\n/)) {
-    const aboutSymbol = tickers(block, known).length > 0 || word(INDEX).test(normalize(block));
+    const aboutSymbol = tracked(block, known).length > 0 || word(INDEX).test(normalize(block));
     for (const sentence of sentences(block)) {
       const norm = normalize(sentence);
-      if (!(aboutSymbol || FACT.test(norm) || DATE.test(sentence) || (BOARD_WORDS.test(norm) && !EXAMPLE.test(norm)))) continue;
+      const example = EXAMPLE.test(norm) && !tracked(sentence, known).length;
+      const hypothetical = HYPOTHETICAL.test(norm) && !tracked(sentence, known).length;
+      if (!((aboutSymbol && !example) || (FACT.test(norm) && !hypothetical) || DATE.test(sentence) || (BOARD_WORDS.test(norm) && !example))) continue;
       for (const m of sentence.matchAll(NUMBER)) {
         const value = m[0].replace(m[1] ?? '', '');
         // Counting words ("3 tin", "2 mã") are not market figures; small numbers with a unit are.
