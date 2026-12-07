@@ -294,3 +294,17 @@ Lần 1 lộ 3 lỗi, đã sửa có test (commit 4dce326):
 15 s. Câu "giá HPG + có nên mua" giữa phiên có 2 lượt lịch sử dài đã hết 15 s ở lượt viết cuối → fallback rules (câu trả
 lời rules vẫn đúng). Chọn một: (a) `max_tokens` ~550 (≈ 13 s) + cắt ở câu trọn vẹn cuối khi `finish_reason: length`;
 (b) ngân sách 20–22 s (trái cổng L); (c) streaming (đổi API + web, lớn hơn).
+
+## 13. Eval §9.2 lần 1 (2026-12-07, code 4dce326) và tải
+
+`apps/api/eval/chat-agent/results/2026-12-07T05-04-02-281Z-agent-v1.md` (225 lượt, tuần tự): agent trả lời 163, fallback
+62 (`agent_timeout` 34, `agent_number` 24, `agent_loop` 1), chặn ở cửa 3. Độ trễ p50 8,1 s, **p95 15,0 s ở cả câu thường**
+→ cổng L **trượt**. D: 51/60 do agent, thiếu phần dữ liệu ở d30 (HPG T+5) và d60 (XYZ là cách chấm, agent nói mã không
+theo dõi). F20 "lặp số bị sửa" là báo động giả: "15%" là biên độ UPCoM lấy từ kho, model đã sửa "HOSE 15%" thành 7%.
+Bản nháp bị loại vì số: đa số là chặn đúng (quy định bịa: lô lẻ, mã "lục" 10%, bước giá 1/0,5 đ, phí, thuế, margin, giờ
+giao dịch; phân bổ 30/40% kèm MWG/SSI; ví dụ dùng mã thật; số từ lịch sử). Chặn oan ở câu giáo dục đã sửa (0dbb35c);
+phát lại 19 bản nháp không tool: 9 nay qua, 10 còn lại là chặn đúng. Cần chạy lại eval sau khi chốt độ trễ.
+
+Tải: 7 câu bộ E đồng thời → **7/7 `agent_timeout` ở 15 s** (2 chạy, 5 chờ; câu dài 10–15 s mỗi câu), fallback sạch, LM
+Studio hồi ngay (0,2 s). Với phần cứng này, agent chỉ phục vụ được ~2 câu dài cùng lúc trong 15 s.
+Fallback về rules làm câu giáo dục "có nên…" bị REFUSAL (E03, E05) khi agent timeout: hết khi độ trễ được xử lý.
