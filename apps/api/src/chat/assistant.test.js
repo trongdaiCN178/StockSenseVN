@@ -1,6 +1,6 @@
 // FR-M12-08: anti-fabrication suite for the rule-based chat. Factual questions must quote the stored data;
 // trap questions (orders, unknown symbols, missing data, other users' data) must be refused or answered with NO_DATA.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createChatAssistant, filterOutput, violatesPolicy, NO_DATA, REFUSAL, PLAN_REFUSAL, ADVICE_PART_REFUSAL } from './assistant.js';
 import { PROMPT_VERSION } from './planner/plan.js';
 import { createAgent } from './agent/agent.js';
@@ -1007,8 +1007,15 @@ describe('chat agent (CHAT_AGENT, spec 2026-12-07): tool calling, history, code 
   });
 
   it('puts the right weekday next to a date the model wrote', async () => {
-    const { bot } = withAgent(text('Hôm nay là Thứ Sáu, 7/12/2026.'));
-    expect((await bot.answer({ user: trader, question: 'Hôm nay ngày gì?' })).content).toBe('Hôm nay là Thứ Hai, 7/12/2026.');
+    // Only today's date is exempt from the number check, so the clock must say 7/12/2026 (failed on any other day).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T03:00:00Z'));
+    try {
+      const { bot } = withAgent(text('Hôm nay là Thứ Sáu, 7/12/2026.'));
+      expect((await bot.answer({ user: trader, question: 'Hôm nay ngày gì?' })).content).toBe('Hôm nay là Thứ Hai, 7/12/2026.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('falls back to the current route when the model states a number no tool returned', async () => {
