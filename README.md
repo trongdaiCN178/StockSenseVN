@@ -163,6 +163,7 @@ Admin không đọc được Portfolio, Trade Plan, Journal của người dùng
 npm test            # vitest cho packages/core, API và worker
 npm run build:web   # kiểm tra build giao diện
 cd mobile && npm run check:bundle   # đóng gói app mobile cho Android và iOS
+bash ci/verify.sh doctor && bash ci/verify.sh run chat-rules   # luồng thật trên PostgreSQL tạm, xem docs/verification/README.md
 ```
 
 ## Chế độ không cần CSDL

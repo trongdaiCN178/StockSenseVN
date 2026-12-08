@@ -48,6 +48,20 @@ pipeline {
     stage('Migrate và smoke test') {
       steps { sh 'bash ci/smoke.sh' }
     }
+    stage('Verification harness') {
+      // docs/verification/README.md: chat over HTTP on a throwaway PostgreSQL, fake LLM only. chat-ui (browser) and
+      // chat-live (LM Studio) are not run here: the agent has no cached Chromium and no route to LM Studio.
+      steps {
+        sh 'bash ci/verify.sh doctor'
+        sh 'bash ci/verify.sh run chat-rules'
+        sh 'bash ci/verify.sh run chat-agent-fallback'
+        // Negative control: tampered data must make the harness fail with exit 1; 0 or 2 fails the build.
+        sh 'rc=0; bash ci/verify.sh run chat-rules --negative-control || rc=$?; test "$rc" = 1'
+      }
+      post {
+        always { archiveArtifacts artifacts: '.verify-runs/**', allowEmptyArchive: true }
+      }
+    }
   }
 
   post {

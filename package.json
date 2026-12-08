@@ -28,6 +28,7 @@
     "kb:eval": "node apps/api/eval/knowledge/run.mjs"
   },
   "devDependencies": {
+    "playwright": "1.64.0",
     "vitest": "^5.0.5"
   }
 }
