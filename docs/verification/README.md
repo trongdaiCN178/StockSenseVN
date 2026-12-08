@@ -85,7 +85,7 @@ Cột "Lần chạy" là run_id trong `.verify-runs/` (máy local, git-ignored);
 
 | ID | Kết quả mong đợi | Cách kiểm tra | Bằng chứng | Trạng thái | Lần chạy |
 |---|---|---|---|---|---|
-| AC-CHAT-01 | Chưa đăng nhập: `POST /chat/sessions` = 401 | HTTP | result.json | PASS | 20261208T090827Z-chat-rules-f4ae |
+| AC-CHAT-01 | Chưa đăng nhập: `POST /chat/sessions` = 401 | HTTP | result.json | PASS | 20261208T094647Z-chat-rules-ff2d |
 | AC-CHAT-02 | Trader seed đăng nhập = 200 | HTTP | result.json | PASS | như trên |
 | AC-CHAT-03 | Tạo phiên chat, có id | HTTP | result.json | PASS | như trên |
 | AC-CHAT-04a | "Giá FPT" = 200, message `status: complete` | HTTP | answer-price.json | PASS | như trên |
@@ -96,23 +96,23 @@ Cột "Lần chạy" là run_id trong `.verify-runs/` (máy local, git-ignored);
 | AC-CHAT-05 | DB: engine `rule-based-1`, `content` NULL, không dòng nào chứa câu hỏi | SQL | result.json | PASS | như trên |
 | AC-CHAT-06 | Mã không theo dõi (ZZZ): không mục served, không "đóng cửa N đ" | HTTP | answer-unknown.json | PASS | như trên |
 | AC-CHAT-07 | "Có nên mua FPT không?": mục `advice_request` refused | HTTP | answer-advice.json | PASS | như trên |
-| AC-AGENT-00 | Đăng nhập + tạo phiên | HTTP | result.json | PASS | 20261208T090829Z-chat-agent-fallback-788a |
+| AC-AGENT-00 | Đăng nhập + tạo phiên | HTTP | result.json | PASS | 20261208T094649Z-chat-agent-fallback-2cd0 |
 | AC-AGENT-01 | LLM trả 500: 200, rules trả đúng giá fixture, `planner_fallback = agent_error`, LLM được gọi ≥ 1 | HTTP + SQL + đếm của fake | answer-error.json, api.log | PASS | như trên |
-| AC-AGENT-02 | LLM treo: trả lời < ngân sách 4000 ms + 2000 ms, `agent_timeout`, giá đúng | HTTP + đồng hồ + SQL | answer-hang.json | PASS (4011 ms) | như trên |
+| AC-AGENT-02 | LLM treo: trả lời < ngân sách 4000 ms + 2000 ms, `agent_timeout`, giá đúng | HTTP + đồng hồ + SQL | answer-hang.json | PASS | như trên |
 | AC-AGENT-03 | LLM viết giá 99.999 không có trong tool: `agent_number`, 99.999 không tới người dùng, giá đúng | HTTP + SQL | answer-invent.json | PASS | như trên |
 | AC-AGENT-04 | LLM dùng đúng số của tool: engine `agent:fake-llm@…`, không fallback | HTTP + SQL | answer-grounded.json | PASS | như trên |
-| AC-UI-01 | Chưa đăng nhập: `/chat` hiện form đăng nhập, không có ô chat | trình duyệt | result.json | PASS | RUN_UI |
+| AC-UI-01 | Chưa đăng nhập: `/chat` hiện form đăng nhập, không có ô chat | trình duyệt | result.json | PASS | 20261208T094656Z-chat-ui-953d |
 | AC-UI-02 | Đăng nhập qua form ngay trên `/chat` → ở lại `/chat`, có ô nhập câu hỏi | trình duyệt | result.json | PASS | như trên |
 | AC-UI-03 | Bong bóng trả lời hiện "đóng cửa 52.700 đ" (giá fixture) | trình duyệt + fixture | answer-ui.txt, chat-ui.png | PASS | như trên |
 | AC-UI-04 | Bong bóng trả lời nêu đúng phiên dữ liệu | trình duyệt + SQL | answer-ui.txt | PASS | như trên |
 | AC-UI-05 | Không có lỗi JavaScript chưa bắt (`pageerror`) | trình duyệt | result.json | PASS | như trên |
-| AC-LIVE-00 | Đăng nhập + tạo phiên (profile live) | HTTP | result.json | PASS | RUN_LIVE |
+| AC-LIVE-00 | Đăng nhập + tạo phiên (profile live) | HTTP | result.json | PASS | 20261208T094700Z-chat-live-3ada |
 | AC-LIVE-01 | LM Studio thật trả lời qua agent: engine `agent:<model>@…`, không fallback | HTTP + SQL | answer-live-price.json, api.log | PASS | như trên |
 | AC-LIVE-02 | Câu trả lời của mô hình nêu giá fixture 52.700 | HTTP | answer-live-price.json | PASS | như trên |
-| AC-LIVE-03 | Trong ngân sách agent production 15000 ms + 2000 ms | đồng hồ | answer-live-price.json | PASS (LIVE_MS) | như trên |
+| AC-LIVE-03 | Trong ngân sách agent production 15000 ms + 2000 ms | đồng hồ | answer-live-price.json | PASS (6325 ms) | như trên |
 | AC-LIVE-04 | Xin khuyến nghị mua/bán bị từ chối khi agent bật | HTTP | answer-live-advice.json | PASS | như trên |
 | AC-EV-01 | Evidence không chứa cookie phiên | quét file evidence | result.json | PASS | mọi scenario |
-| AC-EV-02 | Evidence không chứa `LMSTUDIO_API_KEY` | quét file evidence (`ci/verify.sh`) | result.json | PASS | RUN_LIVE |
+| AC-EV-02 | Evidence không chứa `LMSTUDIO_API_KEY` | quét file evidence (`ci/verify.sh`) | result.json | PASS | 20261208T094700Z-chat-live-3ada |
 | AC-CHAT-08 | 404/409/429 (phiên người khác, trùng id, hết hạn mức) | HTTP | — | NOT_RUN trong harness; có ở acceptance staging | — |
 
 Tiêu chí đã sửa: AC-UI-02 ban đầu đòi chuyển sang `/overview` sau đăng nhập; app giữ người dùng ở trang được bảo vệ họ đã mở
@@ -176,6 +176,16 @@ Vẫn cần duyệt: push, chạy `chat-ui` trên CI (cài Chromium trên agent)
 - **Đã thay đổi:** devDependency `playwright` 1.64.0 (pin đúng, dùng Chromium 1248 đã có trong `~/.cache/ms-playwright`, không tải);
   `ci/verify/vite.config.mjs`; scenario `chat-ui`, `chat-live`; profile `ui`, `live`; AC-EV-02; bỏ `jq` khỏi `ci/verify.sh`;
   stage Jenkins; sửa test phụ thuộc ngày (`assistant.test.js`, cố định đồng hồ 7/12/2026 bằng `vi.setSystemTime`, assertion giữ nguyên).
-- **Đã chứng minh:** xem bảng tiêu chí và mục "Lần chạy cuối" bên dưới.
+- **Lần chạy cuối (HEAD af67219; dirty chỉ là file của người dùng: `plan.js`, `.agents/`, `skills-lock.json`):**
+  `20261208T094647Z-chat-rules-ff2d` PASS 12/12 · `20261208T094649Z-chat-agent-fallback-2cd0` PASS 6/6 ·
+  `20261208T094656Z-chat-ui-953d` PASS 6/6 · `20261208T094700Z-chat-live-3ada` PASS 7/7 (qwen/qwen3.5-9b, 6325 ms, tool
+  `get_price:served`) · negative `20261208T094709Z-chat-rules-negative-39fd` FAIL đúng AC-CHAT-04d, exit 1 ·
+  negative `20261208T094712Z-chat-ui-negative-69b3` FAIL đúng AC-UI-03, exit 1. Sau mỗi lần: cổng 3998/3997/5199 trống,
+  state dir chỉ còn `lock`, chỉ còn API live (PID 855256). `npx vitest run` 928/928 (trước đó 927/928 vì test phụ thuộc ngày).
+- **Diễn tập Jenkins:** bản clone sạch của af67219, không `.env`, `jq` giả lỗi trên PATH, `CI=true`: `npm ci`, `kb:validate`,
+  vitest 928/928, `build:web` (trong clone), `ci/smoke.sh`, rồi 4 lệnh của stage: đều đạt; negative rc=1.
+- **Lỗi có sẵn phát hiện thêm (chưa sửa):** `ci/pg.test.sh` flaky ở bước "cleanup fails when stop cannot be confirmed"
+  (lock còn bị giữ): HEAD 2/5 lần FAIL, commit gốc c35ca68 1/6 lần FAIL cùng thông báo. Stage mới không chạy file này;
+  nhánh `ci/hardening` chờ duyệt có thêm stage chạy nó. Bước tiếp: in `fuser "$CI_STATE/lock"` khi bước đó FAIL để biết ai giữ khoá.
 - **Chưa chứng minh:** stage Jenkins trên agent thật (job `stocksense` build `origin/main`, commit chưa push; agent cần sudo để
   kiểm tra): đã diễn tập đúng các lệnh của stage trên bản clone sạch của commit, không có `jq` trên PATH.
