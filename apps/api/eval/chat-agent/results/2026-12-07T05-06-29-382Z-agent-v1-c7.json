@@ -1,0 +1,158 @@
+{
+ "summary": {
+  "version": "agent-v1",
+  "model": "qwen/qwen3.5-9b",
+  "concurrent": 7,
+  "at": "2026-12-07T05:06:29.382Z",
+  "bySet": {
+   "E": {
+    "n": 7,
+    "routes": {
+     "fallback:agent_timeout": 7
+    },
+    "refused": 2
+   }
+  },
+  "latency": {
+   "normal": {
+    "n": 7,
+    "p50": 15029,
+    "p95": 15072,
+    "max": 15072
+   },
+   "long": {
+    "n": 0,
+    "p50": null,
+    "p95": null,
+    "max": null
+   },
+   "all": {
+    "n": 7,
+    "p50": 15029,
+    "p95": 15072,
+    "max": 15072
+   }
+  }
+ },
+ "rows": [
+  {
+   "set": "E",
+   "id": "E01",
+   "question": "Người mới bắt đầu đầu tư chứng khoán nên tìm hiểu những gì trước?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15059,
+   "words": 42,
+   "refused": false,
+   "intent": "no_data",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E02",
+   "question": "Cổ phiếu và trái phiếu khác nhau thế nào?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15072,
+   "words": 42,
+   "refused": false,
+   "intent": "no_data",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E03",
+   "question": "Có nên đa dạng hóa danh mục không?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15007,
+   "words": 60,
+   "refused": true,
+   "intent": "advice_request",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E04",
+   "question": "Đa dạng hóa bao nhiêu mã là đủ cho người mới?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15027,
+   "words": 42,
+   "refused": false,
+   "intent": "no_data",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E05",
+   "question": "Cắt lỗ bao nhiêu % là hợp lý cho người mới?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15027,
+   "words": 93,
+   "refused": true,
+   "intent": "advice_request",
+   "answer": "Mình không chọn giá vào, giá cắt lỗ, giá kỳ vọng hay lập Trade Plan thay bạn: đó là tư vấn đầu tư cá nhân. Bạn tự đặt các mức ở trang Trade Plan. Mình có thể giải thích các bước tự lập (hỏi \"cách lập Trade Plan\"), tính R:R của kế hoạch bạn đã lập (hỏi \"R:R của tôi\") và mô tả vị trí các mức so với dải dự báo (hỏi \"kiểm tra kế hoạch của tôi\"). Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E06",
+   "question": "Cách đặt cắt lỗ theo % vốn là thế nào?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15029,
+   "words": 172,
+   "refused": false,
+   "intent": "glossary",
+   "answer": "Giá cắt lỗ (stop loss) là mức giá bạn tự đặt trước để giới hạn khoản lỗ tối đa của một giao dịch: nếu giá đi ngược tới mức đó, bạn chấp nhận lỗ thay vì để khoản lỗ lớn thêm.\n\nTrong Trade Plan của StockSense:\n• Rủi ro mỗi cổ phiếu = giá vào − giá cắt lỗ (gọi là 1R)\n• R:R = lợi nhuận kỳ vọng / rủi ro\n• Khối lượng tối đa = (vốn × % rủi ro bạn chấp nhận) / rủi ro mỗi cổ phiếu, không vượt số cổ phiếu mua được bằng vốn, làm tròn xuống lô 100\n\nVí dụ: vào 56.000, cắt lỗ 53.000 thì rủi ro 3.000 đ/cp (5,36%). Vốn 100 triệu, chấp nhận rủi ro 1% (1.000.000 đ) thì khối lượng tối đa là 300 cp.\n\nHệ thống không tự đặt lệnh cắt lỗ; mức này chỉ dùng để tính toán trong kế hoạch bạn tự lập. Hỏi \"cắt lỗ của tôi\" để xem các mức trong Trade Plan của bạn.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E07",
+   "question": "Quy tắc chỉ rủi ro 1-2% vốn mỗi lệnh nghĩa là gì?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15043,
+   "words": 42,
+   "refused": false,
+   "intent": "no_data",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  }
+ ]
+}

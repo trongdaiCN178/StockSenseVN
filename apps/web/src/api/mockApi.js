@@ -1,14 +1,17 @@
 import { marketMock } from '../../../../mocks/market.js';
+import { ROLES, hasCapability } from '@stocksense/core/access';
 import { calculateRiskReward } from '@stocksense/core/calc';
 import { buildBoardQuote } from '@stocksense/core/price-board';
+import { cumulativeLimit } from '@stocksense/core/session-band';
+import { expectedTradeDate, longBreaks, planStatements, settlementDates, vnDate } from '@stocksense/core/settlement';
 
 const SESSION_KEY = 'stocksense.mock.session.v1';
-const validRoles = new Set(['retail', 'trader', 'analyst', 'admin']);
+const validRoles = new Set(Object.values(ROLES));
 function defaultDemoPassword(role) {
   return `${role}12345678`;
 }
 const demoPasswords = new Map();
-const mockUsers = new Map(['retail', 'trader', 'analyst', 'admin'].map((role) => {
+const mockUsers = new Map(Object.values(ROLES).map((role) => {
   const email = `${role}@stocksense.vn`;
   return [`demo-${role}`, { id: `demo-${role}`, email, role, is_active: true, must_change_password: false, failed_login_count: 0, locked_until: null, created_at: '2026-10-01T00:00:00.000Z' }];
 }));
@@ -87,13 +90,13 @@ function actorEmail() {
 }
 
 function ensureChatRole() {
-  if (!['retail', 'trader', 'analyst'].includes(readSession()?.role)) {
+  if (!hasCapability(readSession()?.role, 'chat.use.self')) {
     const error = new Error('Chat is not available for this role.'); error.status = 403; throw error;
   }
 }
 
 function ensureNotificationRole() {
-  if (!['retail', 'trader', 'analyst'].includes(readSession()?.role)) {
+  if (!hasCapability(readSession()?.role, 'notifications.channels.manage.self')) {
     const error = new Error('Notification channel preferences are not available for this role.'); error.status = 403; throw error;
   }
 }
@@ -110,6 +113,27 @@ function readSession() {
   }
 }
 
+// NV1 / NV2 in mock mode: the fixtures carry no forecast_ranges, so every modelled symbol is "no_model_data" and there
+// is no band anywhere (the same state as a real system before AI-Core has pushed a batch). Calendar parts still work.
+function mockForecastState(item) {
+  return item.analysisEnabled
+    ? { forecastStatus: 'no_model_data', forecastReason: 'Chưa có dải dự báo: mô hình chưa chạy hoặc chưa đẩy batch nào lên hệ thống.' }
+    : { forecastStatus: 'not_modelled', forecastReason: 'Mã không có mô hình dự báo: không có dải, nhịp phiên và lịch thanh toán vẫn có.' };
+}
+function mockSettlement(symbol, plan = null) {
+  const item = marketMock.symbols.items.find((row) => row.symbol === String(symbol ?? '').toUpperCase());
+  if (!item) { const error = new Error('Không tìm thấy mã cổ phiếu.'); error.status = 404; throw error; }
+  const holidays = marketMock.status.holidays ?? [];
+  const now = Date.now();
+  const settlement = settlementDates(expectedTradeDate(now, holidays), holidays);
+  const reference = item.closePrice;
+  return { symbol: item.symbol, exchange: item.exchange, today: vnDate(now), ...mockForecastState(item), cutoffTime: '14:45', reference, settlement, bands: null,
+    limit: { sessions: settlement.sessions.length, ...cumulativeLimit(item.exchange, settlement.sessions.length) }, relations: null,
+    longBreaks: longBreaks(settlement.trade, settlement.sell, holidays), settlementStatus: 'calendar_incomplete', calendarComplete: false, calendarConfirmedThrough: null, calendarVersion: null,
+    holidays: [], range: { from: settlement.trade, to: settlement.sell }, offsets: null,
+    statements: plan ? planStatements({ side: plan.side, stop: Number(plan.stop_price), target: Number(plan.target_price), reference, exchange: item.exchange, settlement, bands: null }) : [] };
+}
+
 export const mockApi = {
   auth: {
     async me() {
@@ -119,11 +143,14 @@ export const mockApi = {
     },
     async login({ email, password, role }) {
       await delay();
-      if ((password !== (demoPasswords.get(email?.trim().toLowerCase()) ?? defaultDemoPassword(role))) || !validRoles.has(role) || !email?.includes('@')) {
+      const normalizedEmail = email?.trim().toLowerCase() ?? '';
+      const resolvedRole = role ?? [...mockUsers.values()].find((item) => item.email === normalizedEmail)?.role;
+      if ((password !== (demoPasswords.get(normalizedEmail) ?? defaultDemoPassword(resolvedRole))) || !validRoles.has(resolvedRole) || !email?.includes('@')) {
         const error = new Error('Email hoặc mật khẩu demo không đúng.');
         error.status = 401;
         throw error;
       }
+      role = resolvedRole;
       const user = {
         id: `demo-${role}`,
         email: email.trim().toLowerCase(),
@@ -163,16 +190,13 @@ export const mockApi = {
     },
   },
   account: {
-    async upgradeToTrader() { throw new Error('Nâng cấp vai trò cần API thật kết nối PostgreSQL.'); },
-    async downgradeToRetail() { throw new Error('Hạ cấp vai trò cần API thật kết nối PostgreSQL.'); },
-    async requestAnalyst() { throw new Error('Yêu cầu quyền Analyst cần API thật kết nối PostgreSQL.'); },
-    async myRoleRequests() { await delay(); return { items: [] }; },
     async consents() { await delay(); return { items: [] }; },
     async deleteAccount() { throw new Error('Xóa tài khoản cần API thật kết nối PostgreSQL.'); },
   },
   market: {
     async status() { await delay(); return structuredClone(marketMock.status); },
-    async summary() { await delay(); return structuredClone(marketMock.summary); },
+    // The interbank cell is part of the live overview; the demo carries one so the layout matches production.
+    async summary() { await delay(); return { ...structuredClone(marketMock.summary), interbank: { light: 'normal', onRate: 5.3, change: 1.15, w1Rate: 5.25, date: '2026-10-06', percentile: 63 } }; },
     async symbols() { await delay(); return structuredClone(marketMock.symbols); },
     // Demo electronic board: fixture closes only, no order book or intraday feed.
     async live() {
@@ -188,6 +212,13 @@ export const mockApi = {
       return { updatedAt: null, indices: [], rows, vn30: rows.filter((row) => marketMock.symbols.items.find((item) => item.symbol === row.symbol).indices.includes('VN30')).map((row) => row.symbol) };
     },
     liveStream() { return () => {}; },
+    async bands() {
+      await delay();
+      return { today: vnDate(Date.now()), cutoff: null, items: marketMock.symbols.items.map((item) => ({ symbol: item.symbol, exchange: item.exchange,
+        analysisEnabled: item.analysisEnabled, ...mockForecastState(item), news: null, bands: null })) };
+    },
+    async settlement(symbol) { await delay(); return mockSettlement(symbol); },
+    async pulseProfiles() { await delay(); return { minAdv20Value: 10_000_000_000, items: [] }; },
     async board() {
       await delay();
       const items = marketMock.symbols.items.map((item) => {
@@ -290,16 +321,18 @@ export const mockApi = {
     async calculate(payload) {
       await delay();
       const role = readSession()?.role;
-      const canQuantity = ['trader', 'analyst'].includes(role);
+      const canQuantity = hasCapability(role, 'plans.calculate.quantity');
       if (!canQuantity && (Object.hasOwn(payload, 'capital_vnd') || Object.hasOwn(payload, 'risk_pct'))) { const error = new Error('Capital and risk fields are not available for this role.'); error.status = 403; throw error; }
       return calculateRiskReward({ side: payload.side, entry_price: payload.entry_price, stop_price: payload.stop_price, target_price: payload.target_price,
         ...(canQuantity && payload.capital_vnd != null ? { capital_vnd: payload.capital_vnd, risk_pct: payload.risk_pct } : {}) });
     },
     async list() { await delay(); return { items: structuredClone(userCollection(mockTradePlans)) }; },
+    async bandPreview(payload) { await delay(); return mockSettlement(payload.symbol, payload); },
+    async addBandSnapshot() { await delay(); const error = new Error('Chưa có dải dự báo cho mã này để cập nhật.'); error.status = 409; throw error; },
     async create(payload) {
       await delay();
       const role = readSession()?.role;
-      const canQuantity = ['trader', 'analyst'].includes(role);
+      const canQuantity = hasCapability(role, 'plans.calculate.quantity');
       const input = { ...payload, symbol: String(payload.symbol ?? '').toUpperCase() };
       if (!marketMock.symbols.items.some((item) => item.symbol === input.symbol)) { const error = new Error('Active symbol was not found.'); error.status = 404; throw error; }
       if (!canQuantity && (Object.hasOwn(input, 'capital_vnd') || Object.hasOwn(input, 'risk_pct'))) { const error = new Error('Capital and risk fields are not available for this role.'); error.status = 403; throw error; }
@@ -364,7 +397,7 @@ export const mockApi = {
     },
     async createManual(input) {
       await delay();
-      if (!['trader', 'analyst'].includes(readSession()?.role)) { const error = new Error('Manual journal creation is not available for this role.'); error.status = 403; throw error; }
+      if (!hasCapability(readSession()?.role, 'journal.manual.create.self')) { const error = new Error('Manual journal creation is not available for this role.'); error.status = 403; throw error; }
       const symbol = String(input.symbol ?? '').toUpperCase();
       if (!marketMock.symbols.items.some((item) => item.symbol === symbol)) { const error = new Error('Active symbol was not found.'); error.status = 404; throw error; }
       const entry = { id: `demo-journal-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, plan_id: null, symbol, kind: 'manual',
@@ -374,23 +407,30 @@ export const mockApi = {
     },
     async stats() {
       await delay();
-      if (!['trader', 'analyst'].includes(readSession()?.role)) { const error = new Error('Journal statistics are not available for this role.'); error.status = 403; throw error; }
+      if (!hasCapability(readSession()?.role, 'journal.stats.read.self')) { const error = new Error('Journal statistics are not available for this role.'); error.status = 403; throw error; }
       const entries = userCollection(mockJournalEntries); const closed = entries.filter((item) => item.realized_pnl != null);
       const wins = closed.filter((item) => item.realized_pnl > 0).length; const losses = closed.filter((item) => item.realized_pnl < 0).length;
       return { entries: entries.length, closed_plans: closed.length, wins, losses, breakeven: closed.length - wins - losses,
         realized_pnl: closed.reduce((sum, item) => sum + item.realized_pnl, 0), average_realized_pnl: closed.length ? closed.reduce((sum, item) => sum + item.realized_pnl, 0) / closed.length : null,
         periods: { period: 'month', items: [] } };
     },
+    async habits() {
+      await delay();
+      if (!hasCapability(readSession()?.role, 'journal.stats.read.self')) { const error = new Error('Journal statistics are not available for this role.'); error.status = 403; throw error; }
+      const closed = userCollection(mockTradePlans).filter((plan) => plan.status === 'closed').length;
+      const empty = { count: 0, hits: 0 };
+      return { minPlans: 10, closedPlans: closed, total: 0, enough: false, stopInsideT2: empty, stopOutsideT2: empty, targetOutsideT5: empty, targetInsideT5: empty, items: [] };
+    },
   },
   profile: {
     async get() {
       await delay();
-      if (!['trader', 'analyst'].includes(readSession()?.role)) { const error = new Error('Investment profile is not available for this role.'); error.status = 403; throw error; }
+      if (!hasCapability(readSession()?.role, 'profile.investment.manage.self')) { const error = new Error('Investment profile is not available for this role.'); error.status = 403; throw error; }
       return { profile: structuredClone(mockInvestmentProfiles.get(readSession()?.id) ?? null) };
     },
     async save(input) {
       await delay();
-      if (!['trader', 'analyst'].includes(readSession()?.role)) { const error = new Error('Investment profile is not available for this role.'); error.status = 403; throw error; }
+      if (!hasCapability(readSession()?.role, 'profile.investment.manage.self')) { const error = new Error('Investment profile is not available for this role.'); error.status = 403; throw error; }
       const capital_vnd = Number(input?.capital_vnd); const risk_pct = Number(input?.risk_pct);
       if (!Number.isFinite(capital_vnd) || capital_vnd <= 0 || capital_vnd > 1_000_000_000_000_000 || !Number.isFinite(risk_pct) || risk_pct <= 0 || risk_pct > 100) { const error = new Error('Invalid capital or risk percentage.'); error.status = 422; throw error; }
       const profile = { capital_vnd, risk_pct, updated_at: new Date().toISOString() };
@@ -453,8 +493,9 @@ export const mockApi = {
       await delay();
       const item = marketMock.symbols.items.find((row) => row.symbol === symbol);
       if (!item) { const error = new Error('Không tìm thấy mã cổ phiếu.'); error.status = 404; throw error; }
-      return structuredClone(item);
+      return { ...structuredClone(item), ...mockForecastState(item) };
     },
+    async pulseProfile(symbol) { await delay(); return { symbol, profile: null, minAdv20Value: 10_000_000_000, reason: 'Chế độ mock không có hồ sơ nhịp (cần API thật và tác vụ session.profile).' }; },
     async prices(symbol) {
       await delay();
       const item = marketMock.symbols.items.find((row) => row.symbol === symbol);
@@ -476,8 +517,29 @@ export const mockApi = {
       });
       return { symbol, currency: 'VND', interval: '1d', sourceStatus: 'demo', latestDate: points.at(-1).date, items: points };
     },
+    // Demo intraday candles: 5 sessions of 09:00-11:30 and 13:00-14:45 Vietnam time ending 2026-10-07.
+    async intraday(symbol, resolution = '5') {
+      await delay();
+      const item = marketMock.symbols.items.find((row) => row.symbol === symbol);
+      if (!item) { const error = new Error('Không tìm thấy mã cổ phiếu.'); error.status = 404; throw error; }
+      const step = { 1: 60, 5: 300, 15: 900, 30: 1800, '1H': 3600 }[resolution] ?? 300;
+      const items = [];
+      let close = item.closePrice;
+      for (let day = 4; day >= 0; day -= 1) {
+        const open = Date.UTC(2026, 9, 7 - day, 2, 0) / 1000; // 09:00 VN
+        for (let time = open; time < open + 5.75 * 3600; time += step) {
+          const minutes = (time - open) / 60;
+          if (minutes >= 150 && minutes < 240) continue; // lunch break 11:30-13:00
+          const next = Math.max(100, Math.round((close * (1 + Math.sin((time / step + symbol.length) / 5) * 0.002)) / 50) * 50);
+          items.push({ time, open: close, high: Math.max(close, next) + 50, low: Math.min(close, next) - 50, close: next, volume: 5_000 + ((time / step) * 7919) % 20_000 });
+          close = next;
+        }
+      }
+      return { symbol, resolution, currency: 'VND', source: 'demo', items };
+    },
     async nlpNews() { await delay(); return { items: [] }; },
     async nlpNewsTimes() { await delay(); return { items: [] }; },
+    async forecastHistory() { await delay(); return { modelVersion: null, items: [] }; },
     newsStream() { return () => {}; },
   },
   watchlist: {
@@ -618,10 +680,5 @@ export const mockApi = {
       { key: 'notifications.deliver', label: 'Deliver pending notifications', description: 'Send queued email and Telegram notifications.' },
     ], runs: [], workers: [] }; },
     async enqueueJob() { throw new Error('Hàng đợi worker cần API thật, PostgreSQL và migration 016.'); },
-    roleRequests: {
-      async list() { await delay(); return { items: [] }; },
-      async approve() { throw new Error('Duyệt yêu cầu nâng quyền cần API thật kết nối PostgreSQL.'); },
-      async reject() { throw new Error('Từ chối yêu cầu nâng quyền cần API thật kết nối PostgreSQL.'); },
-    },
   },
 };

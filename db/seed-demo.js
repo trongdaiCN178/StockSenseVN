@@ -1,24 +1,36 @@
 import pg from 'pg';
 import { marketMock, TRACKED_SYMBOLS } from '../mocks/market.js';
 import { hashPassword } from '../apps/api/src/auth/password.js';
+import { PASSWORD_POLICY_TEXT, isStrongPassword } from '../packages/core/src/auth/passwordPolicy.js';
 
 const { Pool } = pg;
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required to seed demo market data.');
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const client = await pool.connect();
 // --market-only refreshes symbols, demo forecasts and sample news without touching the demo accounts.
 const marketOnly = process.argv.includes('--market-only');
+// The seed overwrites demo accounts and market rows: only throwaway or staging databases, never live by accident.
+const databaseName = decodeURIComponent(new URL(process.env.DATABASE_URL).pathname.slice(1));
+if (!/(_staging|_test)$/.test(databaseName) && process.env.SEED_DEMO_ALLOW_DB !== databaseName) {
+  console.error(`Từ chối seed database "${databaseName}": chỉ seed database tên kết thúc bằng _staging hoặc _test. `
+    + `Nếu thật sự muốn seed database này, đặt SEED_DEMO_ALLOW_DB=${databaseName}.`);
+  process.exit(2);
+}
+// Demo accounts get the password from the environment; it is never derived from the role nor printed.
+const demoPassword = process.env.SEED_DEMO_PASSWORD;
+if (!marketOnly && !isStrongPassword(demoPassword)) {
+  console.error(`Thiếu hoặc yếu SEED_DEMO_PASSWORD (mật khẩu chung của tài khoản demo): ${PASSWORD_POLICY_TEXT}`);
+  process.exit(2);
+}
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const client = await pool.connect();
 
 try {
   await client.query('BEGIN');
   const demoUsers = marketOnly ? [] : [
-    ['retail@stocksense.vn', 'retail'],
-    ['trader@stocksense.vn', 'trader'],
-    ['analyst@stocksense.vn', 'analyst'],
+    ['investor@stocksense.vn', 'investor'],
+    ['investor2@stocksense.vn', 'investor'],   // a second investor for the cross-account checks
     ['admin@stocksense.vn', 'admin'],
   ];
   for (const [email, role] of demoUsers) {
-    const demoPassword = `${role}12345678`;
     await client.query(`INSERT INTO users(email, password_hash, role, must_change_password, email_verified_at, created_via)
       VALUES ($1, $2, $3, false, now(), 'admin') ON CONFLICT (email) DO UPDATE SET
         password_hash=EXCLUDED.password_hash, role=EXCLUDED.role, must_change_password=false,

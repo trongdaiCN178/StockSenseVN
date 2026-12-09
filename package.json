@@ -22,9 +22,13 @@
     "db:bootstrap-admin": "npm --workspace @stocksense/api run db:bootstrap-admin",
     "build:web": "npm --workspace @stocksense/web run build",
     "preview:web": "npm --workspace @stocksense/web run preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "kb:validate": "node apps/api/src/knowledge/cli.mjs validate",
+    "kb:review": "node apps/api/src/knowledge/cli.mjs review",
+    "kb:eval": "node apps/api/eval/knowledge/run.mjs"
   },
   "devDependencies": {
+    "playwright": "1.64.0",
     "vitest": "^5.0.5"
   }
 }

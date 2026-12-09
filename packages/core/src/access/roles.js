@@ -1,72 +1,40 @@
+// Roles an admin can assign and registration creates (owner decision 2026-12-09: investor and admin only).
 export const ROLES = Object.freeze({
-  RETAIL: 'retail',
-  TRADER: 'trader',
-  ANALYST: 'analyst',
+  INVESTOR: 'investor',
   ADMIN: 'admin',
 });
 
 export const ROLE_LABELS = Object.freeze({
-  [ROLES.RETAIL]: 'Nhà đầu tư cá nhân',
-  [ROLES.TRADER]: 'Nhà giao dịch',
-  [ROLES.ANALYST]: 'Chuyên viên phân tích',
+  [ROLES.INVESTOR]: 'Nhà đầu tư',
   [ROLES.ADMIN]: 'Quản trị viên',
 });
 
 const commonUserCapabilities = [
   'market.read',
-  'models.summary.read',
   'alerts.inbox.read.self',
   'account.manage.self',
 ];
 
+// One investor feature set (owner decision 2026-12-09).
+const investorCapabilities = [
+  ...commonUserCapabilities,
+  'symbols.read', 'forecast.read', 'news.read', 'history.read', 'history.csv.export',
+  'watchlist.manage.self', 'alerts.manage.self', 'screener.read', 'screener.saved.manage.self',
+  'portfolio.manage.self', 'portfolio.import.self', 'plans.manage.self',
+  'plans.calculate.rr', 'plans.calculate.quantity', 'profile.investment.manage.self',
+  'journal.read.self', 'journal.update.self', 'journal.manual.create.self',
+  'journal.stats.read.self', 'chat.use.self', 'reports.symbol.export',
+  'reports.portfolio.export.self', 'reports.plan.export.self',
+  'reports.journal.export.self', 'notifications.channels.manage.self',
+];
+
 export const ROLE_CAPABILITIES = Object.freeze({
-  [ROLES.RETAIL]: [
-    ...commonUserCapabilities,
-    'symbols.read', 'forecast.read', 'forecast.explanation.basic',
-    'news.read', 'history.read', 'watchlist.manage.self', 'alerts.manage.self',
-    'screener.read', 'portfolio.manage.self', 'plans.manage.self',
-    'plans.calculate.rr', 'journal.read.self', 'journal.update.self',
-    'chat.use.self', 'reports.symbol.export', 'reports.portfolio.export.self',
-    'reports.plan.export.self', 'notifications.channels.manage.self',
-    'profile.role.manage.self',
-  ],
-  [ROLES.TRADER]: [
-    ...commonUserCapabilities,
-    'symbols.read', 'forecast.read', 'forecast.explanation.trader',
-    'forecast.hit-rate.read', 'news.read', 'news.impact.read', 'history.read',
-    'watchlist.manage.self', 'alerts.manage.self', 'screener.read',
-    'screener.advanced', 'screener.saved.manage.self', 'portfolio.manage.self',
-    'portfolio.import.self', 'portfolio.overview.self', 'plans.manage.self',
-    'plans.calculate.rr', 'plans.calculate.quantity', 'profile.investment.manage.self',
-    'journal.read.self', 'journal.update.self', 'journal.manual.create.self',
-    'journal.stats.read.self', 'chat.use.self', 'reports.symbol.export',
-    'reports.portfolio.export.self', 'reports.plan.export.self',
-    'reports.journal.export.self', 'notifications.channels.manage.self',
-    'profile.role.manage.self',
-  ],
-  [ROLES.ANALYST]: [
-    ...commonUserCapabilities,
-    'symbols.read', 'forecast.read', 'forecast.explanation.full',
-    'forecast.hit-rate.read', 'forecast.audit.read', 'forecast.inputs.read',
-    'forecast.replay.create', 'news.read', 'news.impact.read', 'history.read',
-    'history.csv.export', 'watchlist.manage.self', 'alerts.manage.self',
-    'screener.read', 'screener.advanced', 'screener.saved.manage.self',
-    'portfolio.manage.self', 'portfolio.import.self', 'portfolio.overview.self',
-    'plans.manage.self', 'plans.calculate.rr', 'plans.calculate.quantity',
-    'profile.investment.manage.self', 'journal.read.self', 'journal.update.self',
-    'journal.manual.create.self', 'journal.stats.read.self', 'chat.use.self',
-    'reports.symbol.export', 'reports.portfolio.export.self',
-    'reports.plan.export.self', 'reports.journal.export.self',
-    'models.evaluation.read', 'models.versions.read',
-    'admin.chat-log.read.redacted', 'notifications.channels.manage.self',
-  ],
+  [ROLES.INVESTOR]: investorCapabilities,
   [ROLES.ADMIN]: [
-    'market.read', 'models.summary.read', 'alerts.inbox.read.self', 'models.evaluation.read',
-    'models.versions.read', 'forecast.audit.read', 'forecast.inputs.read',
-    'forecast.replay.create', 'admin.users.manage', 'admin.jobs.read',
-    'admin.jobs.enqueue', 'admin.models.manage', 'admin.audit.read',
+    'market.read', 'alerts.inbox.read.self', 'admin.users.manage', 'admin.jobs.read',
+    'admin.jobs.enqueue', 'admin.audit.read',
     'admin.notifications.read', 'admin.ops-events.read',
-    'admin.chat-log.read.redacted', 'admin.role-requests.manage',
+    'admin.chat-log.read.redacted',
     // FR-M7-08: admins link their own email/Telegram to receive job-failure alerts.
     'notifications.channels.manage.self',
   ],

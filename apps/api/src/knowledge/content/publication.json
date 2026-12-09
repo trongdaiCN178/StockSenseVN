@@ -1,0 +1,1027 @@
+{
+  "$comment": "Approval and publication of knowledge entries. Only the project owner (or someone they authorise in writing) changes approvals and published records. Each record binds an exact content hash; editing an entry file breaks the binding and stops serving it. basis: approval = owner approval on record; approval_unverified = an approval was claimed but no original evidence was found; legacy_live = text that was live before the store without any approval record. Only basis approval is served under the approved_only policy.",
+  "approvals": [
+    {
+      "id": "company-acb",
+      "version": 1,
+      "content_hash": "sha256:87b96f5a75242c3cb3d8c80d8802ca77d0b6ed46b7c85fb875baed50f50ea431",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-bid",
+      "version": 1,
+      "content_hash": "sha256:e130549a91a1454ca81a7f6063aab68f00002b14e3c2fd948cab707e4201f533",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-bsr",
+      "version": 1,
+      "content_hash": "sha256:031f7ff1d1a48f7f8a7129e5958f38376a7cf59b2c49df276b7d02a483de93f4",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-ctg",
+      "version": 1,
+      "content_hash": "sha256:305887389d5faf375a9f8ea5d501a92fb66f1bbc003e5f2966661ae8f7854a3b",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-fpt",
+      "version": 1,
+      "content_hash": "sha256:fed2a52c0e7f9a910980d58357f734f0fc8fbc83f2e721d8178bfaed5e89ed34",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-gas",
+      "version": 1,
+      "content_hash": "sha256:520807f50ef719d6e309914d12e37b3eb22098571ea05b0dd0b86e966017fd95",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-gvr",
+      "version": 1,
+      "content_hash": "sha256:d3c13e351fd7c3225dbd22dd49fb98ec676c3cf606432ac35555d38ab8ff420a",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-lpb",
+      "version": 1,
+      "content_hash": "sha256:9e8e7a5f73bcec291d10ecd3ac7bbbcf522c1165c2b5018ffb29f437e446d861",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-mbb",
+      "version": 1,
+      "content_hash": "sha256:6e34427e8dcc5d85dc211609a79cd04e53915bf907944090970deed629fcbfe8",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-mch",
+      "version": 1,
+      "content_hash": "sha256:a1275050899149fd168b61f032b19dd4f4b4ee01f397791a12b4ffa026bd8e1a",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-msn",
+      "version": 1,
+      "content_hash": "sha256:4c9296b18ae69dd4020c218caf80da1c646ecc54cc4484ea36107ba32b83207c",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-mwg",
+      "version": 1,
+      "content_hash": "sha256:d56b547046aedb19b043a487c60c12116cde1038964b63dbe1ef980aca1e217a",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-plx",
+      "version": 1,
+      "content_hash": "sha256:1c1dad0ecd3096ee0f3f74dcba3431f255cc9bbf283d261df78c95d7f02ed021",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-ssb",
+      "version": 1,
+      "content_hash": "sha256:74f857c4508d28fd92d04eab28c98ce3e82454ae4d4e626eba3c3de960fae5e9",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-ssi",
+      "version": 1,
+      "content_hash": "sha256:8d07ba152e98ef5c68cd5ab0d14a0b4b1e017a1f6ebc08457a508dbee0aaae88",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-stb",
+      "version": 1,
+      "content_hash": "sha256:ba7f18f6259d9bb7cbe2315daa7f06aab27d71f8cb31b266d2293b7986f7d6d8",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-tcb",
+      "version": 1,
+      "content_hash": "sha256:87173eb1e8b10c4c8fa30e3bfe9b925d347af29099b1f363ee4f98ea99cfdefe",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-tcx",
+      "version": 1,
+      "content_hash": "sha256:7fe2facc2b2fbc112da4ef265ec6b25023ad4c05c3bd8fae6bd885e8a930b380",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-vcb",
+      "version": 1,
+      "content_hash": "sha256:8cb4247b1fbe42d53dd1a7d2feadc637f3f758531c15b594ab893b429cf11397",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-vhm",
+      "version": 1,
+      "content_hash": "sha256:633962f1b942e0fc9a8e6f68501182a17de757e5584482163436d36f0f38c9b3",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-vib",
+      "version": 1,
+      "content_hash": "sha256:080cfab0c600baf6deaf9c0664df4e51fd7590a526bcdfb3b70d5ef721563c11",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-vic",
+      "version": 1,
+      "content_hash": "sha256:f53a7d82df2032ec9dc693b4cbab925680a8f7d1e08e10314455591f8df435e7",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-vnm",
+      "version": 1,
+      "content_hash": "sha256:30ac8a0ee8606df74108b60c317d6fe08523a9bbb99766bb841890589ca84f48",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-vpb",
+      "version": 1,
+      "content_hash": "sha256:27bc6444ba638868008a62cf5dcc006b13eaea9d5c176ef13ad063e3bc380ace",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-vpl",
+      "version": 1,
+      "content_hash": "sha256:7d5a3ec139faffb0875762425952dbfdbcd987239be158ea88e158a8ce5cebde",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "company-vre",
+      "version": 1,
+      "content_hash": "sha256:f65237951d1d6e6fa365254f45a4e040d9fa7272b48431518d3a37ecc84a452d",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision 1 of 5, written in a Claude Code session on 2026-12-04: \"Chấp nhận dùng tạm bản PDF báo cáo thường niên do Vietstock lưu cho 26 hồ sơ doanh nghiệp và cho phép công bố trước 26 mã này thay vì chờ đủ 30 mã\". Recorded by the agent on that written instruction; HDB, HPG, SAB, SHB, VJC and index_memberships moved to the next data round."
+    },
+    {
+      "id": "band-80",
+      "version": 1,
+      "content_hash": "sha256:63a9dad2e1bc2d38198145bc83d2d3cec3289302facefd63f2ba4c561427c315",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "band-and-level-glossary",
+      "version": 2,
+      "content_hash": "sha256:cf7f3cd6ef1ffb39fe13bc9d865135e667c0b2045cba0eeac2d9ac1ab0f33295",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "coverage-v1",
+      "version": 1,
+      "content_hash": "sha256:fb82b99f068e2b7fc7e7aa170dba6db3f7203556adf4fc39238b25f3fbf492a5",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "coverage-nominal-vs-empirical",
+      "version": 1,
+      "content_hash": "sha256:98a1edfe2b1ff9ce0bee99ffaad60f0fb482405df656db2ae6e80563b7825638",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "volatility-regime",
+      "version": 1,
+      "content_hash": "sha256:1d21e6a27d3e562066e432b741fbcc95835c56451aa3ae17a2d8df02eafe7ddf",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "no-direction",
+      "version": 1,
+      "content_hash": "sha256:8310760496aa26a3dd8519c698dbeca251d1c2fda81eaa521017faf945e1bb0e",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "no-direction-glossary",
+      "version": 1,
+      "content_hash": "sha256:30e14fbf1c1ff8cd5645d32e5562a0351f729c38a8852dad72e46b233f70861e",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "forecast-history",
+      "version": 1,
+      "content_hash": "sha256:5dd0abb3447eefd20c1c44bd368905923300916a8b34d045327bf48bce227327",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "hit-rate-glossary",
+      "version": 2,
+      "content_hash": "sha256:d9fb6da79bb5372349a97d65259136ef1fe44029cb9e721f08c1df75f1460599",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "investor-net-flows",
+      "version": 1,
+      "content_hash": "sha256:380029fb82f9d5df1a1b1a2f83ff1253307abe783ea8ddd697fafbd8808accc8",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "flow-divergence",
+      "version": 1,
+      "content_hash": "sha256:5c08a9f003e8b91a31f9d06028dbdf1e97014cab53f3e59efe9e575cb8e86cdd",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"duyệt theo đề xuất của agent cho §1–§5\" of docs/knowledge/review-packet-2026-12-04.md. Per the proposals: band-and-level-glossary@1, hit-rate-glossary@1 and volatility-level@1 are not approved (replaced by version 2); volatility-level@2 waits for its open question. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "risk-reward",
+      "version": 2,
+      "content_hash": "sha256:5f7120eb063a1fe68fcbb4b8db2976c5e475c8257f999edf2872fd364024399b",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "stop-loss",
+      "version": 2,
+      "content_hash": "sha256:3daf029b4c5945292c6f50b83fc3d073e0c6c0174c770a0c0bd4adf554cffb3b",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "reference-price",
+      "version": 2,
+      "content_hash": "sha256:c92b2baf88c93eddd95cc378a7735103be10d3fbd90e613cfff944994268620f",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "ceiling-price",
+      "version": 2,
+      "content_hash": "sha256:84089e998c58854ef2589c5bdc28e2f89557bb3be5bf8ab7c3433e860860d835",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "floor-price",
+      "version": 2,
+      "content_hash": "sha256:e8eeff6dcf4cee67f8158f9ba0cea031719137a62cf054979e16a02d8575fc30",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "price-band-limit",
+      "version": 2,
+      "content_hash": "sha256:9c361118b26ff53035bfdaa24e54871ddd1746878188014db105f7fa66b543b2",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "tick-size",
+      "version": 2,
+      "content_hash": "sha256:99d3ba1373ebd4f7a2623cf492dc5f4961e468f902c594076689042dd75fa795",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "board-lot",
+      "version": 2,
+      "content_hash": "sha256:d7e722b20441a965a953f8129f2170b6a525b63f3fc5953ed97a5541c095931c",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "rsi",
+      "version": 2,
+      "content_hash": "sha256:9fe9942f3f5dc4c889728953a58d364fe742ebacee995481985b923bd2ee1269",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "macd",
+      "version": 2,
+      "content_hash": "sha256:3f72c336e65a42d06d0cb2b0cc83b7453bc243c4daf7e480143411acce1a8cd6",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "moving-average",
+      "version": 2,
+      "content_hash": "sha256:3096b855f5fa5717fd93b000e4bdeab97e57ad23627926ff4487254c1026a86d",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "volume",
+      "version": 2,
+      "content_hash": "sha256:7a9dfb6e7c359144e45aaf74750732a484c576cf0dc4ed111e643b36143ddf29",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "trading-value",
+      "version": 2,
+      "content_hash": "sha256:673d7b8984f1b6fb5332f857e6d90ea69f8a9e3e484782bafc128e7a5a6cad62",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "average-cost",
+      "version": 2,
+      "content_hash": "sha256:74a6e93449264a81df8bd3b2219dcc5c599932b1278a1c781970a5e71e8a7d8e",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "market-breadth",
+      "version": 2,
+      "content_hash": "sha256:173ebf8ff77c2b85cb4f70c6dfd0b09d8bb7c6d1ca7f6f399026ed9a53cfe135",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "screener",
+      "version": 2,
+      "content_hash": "sha256:8f2beb3f08690e30244f6f562f0ed4aea1faeae5a3244ebc7d2546e4ade462d4",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-04",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-04: \"Trước tiên duyệt các bản 2.\", after the agent listed the version 2 glossary drafts (15 explanatory texts with formula and worked example, and screener@2). volatility-level@2 not included: its open question is still unanswered. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "horizon-t2-t5",
+      "version": 2,
+      "content_hash": "sha256:1831b89a9ae1b371c5917af5b675e7fd086bab34f5d1a7b3cf2d31682aa59f95",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05: \"duyệt\", in reply to the agent asking to approve the four version 2 drafts (horizon-t2-t5, trade-plan, journal, watchlist) shown verbatim. volatility-level@2 not included. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "trade-plan",
+      "version": 2,
+      "content_hash": "sha256:ebfc5f1462405cd375130b67f427453b222108ecfc7b3a225fb15fbe54b14857",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05: \"duyệt\", in reply to the agent asking to approve the four version 2 drafts (horizon-t2-t5, trade-plan, journal, watchlist) shown verbatim. volatility-level@2 not included. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "journal",
+      "version": 2,
+      "content_hash": "sha256:27fc4a40832be184d4f376ba46c52c2adc40b25a32756e749ea769549965fdbd",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05: \"duyệt\", in reply to the agent asking to approve the four version 2 drafts (horizon-t2-t5, trade-plan, journal, watchlist) shown verbatim. volatility-level@2 not included. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "watchlist",
+      "version": 2,
+      "content_hash": "sha256:9a718af7eeb125e7687ae9880717961605f8bd35f6e1260928c4b898a2bf9e10",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05: \"duyệt\", in reply to the agent asking to approve the four version 2 drafts (horizon-t2-t5, trade-plan, journal, watchlist) shown verbatim. volatility-level@2 not included. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "volatility-level",
+      "version": 2,
+      "content_hash": "sha256:aacbb38e62a3d17c853cb37872dae015bb210a9e675e7c79590417a66dc8cb53",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05: \"duyệt volatility theo gợi ý của bạn\", after the agent suggested approving volatility-level@2 as written (it already states the default \"bình thường\" when about 60 sessions are missing). The open question (a flag in AI_Core to tell that default from a real \"bình thường\") stays open. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "trade-plan-steps",
+      "version": 1,
+      "content_hash": "sha256:040721dd33e8109dee631d5e058f4bc7bd9214253867ab08e9a886d2f4fb2dbe",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05: \"duyệt\", in reply to the agent asking to approve trade-plan-steps@1 shown verbatim. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "news-pulse",
+      "version": 1,
+      "content_hash": "sha256:a566f55fb492a1278f26382ebeb054e5ee7a91298344eafeec054d81f08482f4",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05, after the agent showed answer_short verbatim: \"Duyệt nguyên văn: Nhịp tin, RS20.\" Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "relative-strength-rs",
+      "version": 1,
+      "content_hash": "sha256:a019c3d01471686c6b663cef1ba8017464c2ccccf5be3ed991875e2aacbbcd81",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05, after the agent showed answer_short verbatim: \"Duyệt nguyên văn: Nhịp tin, RS20.\" Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "interbank-liquidity-light",
+      "version": 1,
+      "content_hash": "sha256:a74fd616987ccca6059364b0ffdbddff36f79080e5ac974d8a194d80e7f21aea",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05, after the agent showed answer_short verbatim: \"Duyệt nguyên văn Đèn thanh khoản và giữ câu hỏi mở về đối chiếu NHNN (tương tự volatility-level).\" The open question (source not checked against the original NHNN publication) stays open. Recorded by the agent on that written instruction."
+    },
+    {
+      "id": "levels-20-50-80",
+      "version": 1,
+      "content_hash": "sha256:a8427e6777640b5ec0aa94acf1a7a5014c12ffa60c2e9238c656fadee8a5f408",
+      "approved_by": "tuanhm (project owner)",
+      "approved_at": "2026-12-05",
+      "evidence": "Owner decision written in a Claude Code session on 2026-12-05, after the agent showed answer_short verbatim: \"Duyệt nguyên văn Mức 20/50/80 cùng nhãn web \\\"Mức 50% – trung vị của phân phối giá dự báo\\\".\" This also settles the entry's open question on the web label (apps/web/src/components/forecast.jsx#Levels). Recorded by the agent on that written instruction."
+    }
+  ],
+  "approval_claims": [
+    {
+      "id": "volatility-level",
+      "version": 1,
+      "content_hash": "sha256:955c057e641a98adc6083346ecab884b637f47fca70820f627393a771021d4f9",
+      "claimed_by": "owner",
+      "claimed_at": "2026-11-30",
+      "status": "unverified",
+      "evidence": "Only commit 1d62e79 (written by an agent, message \"owner approves the four FAQ entries\") and the faq.js comment. The session in which the owner is said to have approved was searched for on 2026-12-04 and not found; no message of the owner approving these texts is on record."
+    }
+  ],
+  "published": [
+    {
+      "id": "band-80",
+      "version": 1,
+      "content_hash": "sha256:63a9dad2e1bc2d38198145bc83d2d3cec3289302facefd63f2ba4c561427c315",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "coverage-v1",
+      "version": 1,
+      "content_hash": "sha256:fb82b99f068e2b7fc7e7aa170dba6db3f7203556adf4fc39238b25f3fbf492a5",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "no-direction",
+      "version": 1,
+      "content_hash": "sha256:8310760496aa26a3dd8519c698dbeca251d1c2fda81eaa521017faf945e1bb0e",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "no-direction-glossary",
+      "version": 1,
+      "content_hash": "sha256:30e14fbf1c1ff8cd5645d32e5562a0351f729c38a8852dad72e46b233f70861e",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "company-acb",
+      "version": 1,
+      "content_hash": "sha256:87b96f5a75242c3cb3d8c80d8802ca77d0b6ed46b7c85fb875baed50f50ea431",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-bid",
+      "version": 1,
+      "content_hash": "sha256:e130549a91a1454ca81a7f6063aab68f00002b14e3c2fd948cab707e4201f533",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-bsr",
+      "version": 1,
+      "content_hash": "sha256:031f7ff1d1a48f7f8a7129e5958f38376a7cf59b2c49df276b7d02a483de93f4",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-ctg",
+      "version": 1,
+      "content_hash": "sha256:305887389d5faf375a9f8ea5d501a92fb66f1bbc003e5f2966661ae8f7854a3b",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-fpt",
+      "version": 1,
+      "content_hash": "sha256:fed2a52c0e7f9a910980d58357f734f0fc8fbc83f2e721d8178bfaed5e89ed34",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-gas",
+      "version": 1,
+      "content_hash": "sha256:520807f50ef719d6e309914d12e37b3eb22098571ea05b0dd0b86e966017fd95",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-gvr",
+      "version": 1,
+      "content_hash": "sha256:d3c13e351fd7c3225dbd22dd49fb98ec676c3cf606432ac35555d38ab8ff420a",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-lpb",
+      "version": 1,
+      "content_hash": "sha256:9e8e7a5f73bcec291d10ecd3ac7bbbcf522c1165c2b5018ffb29f437e446d861",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-mbb",
+      "version": 1,
+      "content_hash": "sha256:6e34427e8dcc5d85dc211609a79cd04e53915bf907944090970deed629fcbfe8",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-mch",
+      "version": 1,
+      "content_hash": "sha256:a1275050899149fd168b61f032b19dd4f4b4ee01f397791a12b4ffa026bd8e1a",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-msn",
+      "version": 1,
+      "content_hash": "sha256:4c9296b18ae69dd4020c218caf80da1c646ecc54cc4484ea36107ba32b83207c",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-mwg",
+      "version": 1,
+      "content_hash": "sha256:d56b547046aedb19b043a487c60c12116cde1038964b63dbe1ef980aca1e217a",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-plx",
+      "version": 1,
+      "content_hash": "sha256:1c1dad0ecd3096ee0f3f74dcba3431f255cc9bbf283d261df78c95d7f02ed021",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-ssb",
+      "version": 1,
+      "content_hash": "sha256:74f857c4508d28fd92d04eab28c98ce3e82454ae4d4e626eba3c3de960fae5e9",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-ssi",
+      "version": 1,
+      "content_hash": "sha256:8d07ba152e98ef5c68cd5ab0d14a0b4b1e017a1f6ebc08457a508dbee0aaae88",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-stb",
+      "version": 1,
+      "content_hash": "sha256:ba7f18f6259d9bb7cbe2315daa7f06aab27d71f8cb31b266d2293b7986f7d6d8",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-tcb",
+      "version": 1,
+      "content_hash": "sha256:87173eb1e8b10c4c8fa30e3bfe9b925d347af29099b1f363ee4f98ea99cfdefe",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-tcx",
+      "version": 1,
+      "content_hash": "sha256:7fe2facc2b2fbc112da4ef265ec6b25023ad4c05c3bd8fae6bd885e8a930b380",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-vcb",
+      "version": 1,
+      "content_hash": "sha256:8cb4247b1fbe42d53dd1a7d2feadc637f3f758531c15b594ab893b429cf11397",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-vhm",
+      "version": 1,
+      "content_hash": "sha256:633962f1b942e0fc9a8e6f68501182a17de757e5584482163436d36f0f38c9b3",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-vib",
+      "version": 1,
+      "content_hash": "sha256:080cfab0c600baf6deaf9c0664df4e51fd7590a526bcdfb3b70d5ef721563c11",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-vic",
+      "version": 1,
+      "content_hash": "sha256:f53a7d82df2032ec9dc693b4cbab925680a8f7d1e08e10314455591f8df435e7",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-vnm",
+      "version": 1,
+      "content_hash": "sha256:30ac8a0ee8606df74108b60c317d6fe08523a9bbb99766bb841890589ca84f48",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-vpb",
+      "version": 1,
+      "content_hash": "sha256:27bc6444ba638868008a62cf5dcc006b13eaea9d5c176ef13ad063e3bc380ace",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-vpl",
+      "version": 1,
+      "content_hash": "sha256:7d5a3ec139faffb0875762425952dbfdbcd987239be158ea88e158a8ce5cebde",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "company-vre",
+      "version": 1,
+      "content_hash": "sha256:f65237951d1d6e6fa365254f45a4e040d9fa7272b48431518d3a37ecc84a452d",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "company profile from an annual report (Vietstock-hosted PDF accepted as a temporary source by the owner); see docs/reports/2026-12-04-company-profiles.md"
+    },
+    {
+      "id": "band-and-level-glossary",
+      "version": 2,
+      "content_hash": "sha256:cf7f3cd6ef1ffb39fe13bc9d865135e667c0b2045cba0eeac2d9ac1ab0f33295",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "coverage-nominal-vs-empirical",
+      "version": 1,
+      "content_hash": "sha256:98a1edfe2b1ff9ce0bee99ffaad60f0fb482405df656db2ae6e80563b7825638",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "volatility-regime",
+      "version": 1,
+      "content_hash": "sha256:1d21e6a27d3e562066e432b741fbcc95835c56451aa3ae17a2d8df02eafe7ddf",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "forecast-history",
+      "version": 1,
+      "content_hash": "sha256:5dd0abb3447eefd20c1c44bd368905923300916a8b34d045327bf48bce227327",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "hit-rate-glossary",
+      "version": 2,
+      "content_hash": "sha256:d9fb6da79bb5372349a97d65259136ef1fe44029cb9e721f08c1df75f1460599",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "investor-net-flows",
+      "version": 1,
+      "content_hash": "sha256:380029fb82f9d5df1a1b1a2f83ff1253307abe783ea8ddd697fafbd8808accc8",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "flow-divergence",
+      "version": 1,
+      "content_hash": "sha256:5c08a9f003e8b91a31f9d06028dbdf1e97014cab53f3e59efe9e575cb8e86cdd",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "approved per the agent proposal in review packet §1–§5"
+    },
+    {
+      "id": "risk-reward",
+      "version": 2,
+      "content_hash": "sha256:5f7120eb063a1fe68fcbb4b8db2976c5e475c8257f999edf2872fd364024399b",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "stop-loss",
+      "version": 2,
+      "content_hash": "sha256:3daf029b4c5945292c6f50b83fc3d073e0c6c0174c770a0c0bd4adf554cffb3b",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "reference-price",
+      "version": 2,
+      "content_hash": "sha256:c92b2baf88c93eddd95cc378a7735103be10d3fbd90e613cfff944994268620f",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "ceiling-price",
+      "version": 2,
+      "content_hash": "sha256:84089e998c58854ef2589c5bdc28e2f89557bb3be5bf8ab7c3433e860860d835",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "floor-price",
+      "version": 2,
+      "content_hash": "sha256:e8eeff6dcf4cee67f8158f9ba0cea031719137a62cf054979e16a02d8575fc30",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "price-band-limit",
+      "version": 2,
+      "content_hash": "sha256:9c361118b26ff53035bfdaa24e54871ddd1746878188014db105f7fa66b543b2",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "tick-size",
+      "version": 2,
+      "content_hash": "sha256:99d3ba1373ebd4f7a2623cf492dc5f4961e468f902c594076689042dd75fa795",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "board-lot",
+      "version": 2,
+      "content_hash": "sha256:d7e722b20441a965a953f8129f2170b6a525b63f3fc5953ed97a5541c095931c",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "rsi",
+      "version": 2,
+      "content_hash": "sha256:9fe9942f3f5dc4c889728953a58d364fe742ebacee995481985b923bd2ee1269",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "macd",
+      "version": 2,
+      "content_hash": "sha256:3f72c336e65a42d06d0cb2b0cc83b7453bc243c4daf7e480143411acce1a8cd6",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "moving-average",
+      "version": 2,
+      "content_hash": "sha256:3096b855f5fa5717fd93b000e4bdeab97e57ad23627926ff4487254c1026a86d",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "volume",
+      "version": 2,
+      "content_hash": "sha256:7a9dfb6e7c359144e45aaf74750732a484c576cf0dc4ed111e643b36143ddf29",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "trading-value",
+      "version": 2,
+      "content_hash": "sha256:673d7b8984f1b6fb5332f857e6d90ea69f8a9e3e484782bafc128e7a5a6cad62",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "average-cost",
+      "version": 2,
+      "content_hash": "sha256:74a6e93449264a81df8bd3b2219dcc5c599932b1278a1c781970a5e71e8a7d8e",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "market-breadth",
+      "version": 2,
+      "content_hash": "sha256:173ebf8ff77c2b85cb4f70c6dfd0b09d8bb7c6d1ca7f6f399026ed9a53cfe135",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "screener",
+      "version": 2,
+      "content_hash": "sha256:8f2beb3f08690e30244f6f562f0ed4aea1faeae5a3244ebc7d2546e4ade462d4",
+      "basis": "approval",
+      "published_at": "2026-12-04",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-04)"
+    },
+    {
+      "id": "horizon-t2-t5",
+      "version": 2,
+      "content_hash": "sha256:1831b89a9ae1b371c5917af5b675e7fd086bab34f5d1a7b3cf2d31682aa59f95",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-05)"
+    },
+    {
+      "id": "trade-plan",
+      "version": 2,
+      "content_hash": "sha256:ebfc5f1462405cd375130b67f427453b222108ecfc7b3a225fb15fbe54b14857",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-05)"
+    },
+    {
+      "id": "journal",
+      "version": 2,
+      "content_hash": "sha256:27fc4a40832be184d4f376ba46c52c2adc40b25a32756e749ea769549965fdbd",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-05)"
+    },
+    {
+      "id": "watchlist",
+      "version": 2,
+      "content_hash": "sha256:9a718af7eeb125e7687ae9880717961605f8bd35f6e1260928c4b898a2bf9e10",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "version 2 replaces version 1 (owner approval 2026-12-05)"
+    },
+    {
+      "id": "volatility-level",
+      "version": 2,
+      "content_hash": "sha256:aacbb38e62a3d17c853cb37872dae015bb210a9e675e7c79590417a66dc8cb53",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "version 2 replaces version 1 (unverified claim); owner approval 2026-12-05"
+    },
+    {
+      "id": "trade-plan-steps",
+      "version": 1,
+      "content_hash": "sha256:040721dd33e8109dee631d5e058f4bc7bd9214253867ab08e9a886d2f4fb2dbe",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    },
+    {
+      "id": "news-pulse",
+      "version": 1,
+      "content_hash": "sha256:a566f55fb492a1278f26382ebeb054e5ee7a91298344eafeec054d81f08482f4",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    },
+    {
+      "id": "relative-strength-rs",
+      "version": 1,
+      "content_hash": "sha256:a019c3d01471686c6b663cef1ba8017464c2ccccf5be3ed991875e2aacbbcd81",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    },
+    {
+      "id": "interbank-liquidity-light",
+      "version": 1,
+      "content_hash": "sha256:a74fd616987ccca6059364b0ffdbddff36f79080e5ac974d8a194d80e7f21aea",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    },
+    {
+      "id": "levels-20-50-80",
+      "version": 1,
+      "content_hash": "sha256:a8427e6777640b5ec0aa94acf1a7a5014c12ffa60c2e9238c656fadee8a5f408",
+      "basis": "approval",
+      "published_at": "2026-12-05",
+      "note": "new entry (owner approval 2026-12-05)"
+    }
+  ],
+  "revoked": []
+}

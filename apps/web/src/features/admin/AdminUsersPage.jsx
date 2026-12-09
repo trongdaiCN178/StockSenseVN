@@ -13,7 +13,7 @@ export function AdminUsersPage() {
   const [appliedAuditFilters, setAppliedAuditFilters] = useState({ from: '', to: '', actor: '', target: '' });
   const [auditLoadingMore, setAuditLoadingMore] = useState(false);
   const [query, setQuery] = useState('');
-  const [form, setForm] = useState({ email: '', role: ROLES.RETAIL });
+  const [form, setForm] = useState({ email: '', role: ROLES.INVESTOR });
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -69,7 +69,7 @@ export function AdminUsersPage() {
   }
 
   return <section className="content admin-users-page">
-    <header className="pagehead"><div><span className="eyebrow">QUẢN TRỊ · TÀI KHOẢN</span><h1>Người dùng và phân quyền</h1><p>Quản lý vai trò, trạng thái đăng nhập và phiên hoạt động.</p></div><span className="chip info">ADMIN</span></header>
+    <header className="pagehead"><div><h1>Người dùng và phân quyền</h1><p>Quản lý vai trò, trạng thái đăng nhập và phiên hoạt động.</p></div><span className="chip info">ADMIN</span></header>
     <div className="note warn"><strong>Lưu ý:</strong> mật khẩu tạm chỉ hiển thị sau khi tạo hoặc đặt lại. Hãy chuyển cho người dùng qua kênh riêng; lần đăng nhập kế tiếp sẽ buộc đổi mật khẩu.</div>
     {error && <div className="note bad" role="alert">{error}</div>}
     {notice && <div className="note info" role="status"><strong>{notice.text}</strong>{notice.password && <div className="temporary-password"><code>{notice.password}</code><button type="button" className="text-button" onClick={() => navigator.clipboard?.writeText(notice.password)}>Sao chép</button></div>}</div>}
@@ -93,7 +93,7 @@ export function AdminUsersPage() {
           <td>{user.must_change_password ? <span className="chip warn">Cần đổi mật khẩu</span> : user.locked_until && new Date(user.locked_until) > new Date() ? <span className="chip down">Đang khóa đăng nhập</span> : <span className="small muted">Bình thường</span>}</td>
           <td className="small">{dateTime.format(new Date(user.created_at))}</td>
           <td><div className="admin-row-actions">
-            <button className="btn sm" type="button" disabled={busy === user.id} onClick={() => runAction(user.id, () => api.admin.users.update(user.id, { is_active: !user.is_active }), user.is_active ? 'Đã khóa tài khoản và thu hồi phiên.' : 'Đã mở khóa tài khoản.')}>{user.is_active ? 'Khóa' : 'Mở khóa'}</button>
+            <button className="btn sm" type="button" disabled={busy === user.id} onClick={() => { if (!user.is_active || window.confirm(`Khóa ${user.email}? Các phiên đăng nhập của tài khoản này sẽ bị thu hồi.`)) runAction(user.id, () => api.admin.users.update(user.id, { is_active: !user.is_active }), user.is_active ? 'Đã khóa tài khoản và thu hồi phiên.' : 'Đã mở khóa tài khoản.'); }}>{user.is_active ? 'Khóa' : 'Mở khóa'}</button>
             <button className="btn sm" type="button" disabled={busy === user.id} onClick={() => { if (window.confirm(`Đặt lại mật khẩu cho ${user.email}?`)) runAction(user.id, () => api.admin.users.resetPassword(user.id), 'Đã đặt lại mật khẩu và thu hồi các phiên.'); }}>Đặt lại mật khẩu</button>
             <button className="btn sm" type="button" disabled={busy === user.id || !user.is_active} onClick={() => { if (window.confirm(`Thu hồi tất cả phiên của ${user.email}?`)) runAction(user.id, () => api.admin.users.revokeSessions(user.id), 'Đã thu hồi các phiên đang hoạt động.'); }}>Thu hồi phiên</button>
           </div></td>
@@ -118,7 +118,7 @@ export function AdminUsersPage() {
 
 function auditLabel(event) {
   return ({ 'user.created': 'Tạo tài khoản', 'user.updated': 'Cập nhật tài khoản', 'user.password_reset': 'Đặt lại mật khẩu', 'user.sessions_revoked': 'Thu hồi phiên',
-    'user.role_request_approved': 'Duyệt quyền Analyst', 'user.role_request_rejected': 'Từ chối quyền Analyst', 'user.self_upgrade': 'Tự nâng cấp Trader',
+    'user.role_request_approved': 'Duyệt quyền Analyst', 'user.role_request_rejected': 'Từ chối quyền Analyst', 'user.self_upgrade': 'Tự nâng cấp Trader', 'user.role_migrated': 'Chuyển sang Nhà đầu tư (gộp vai trò)', 'user.role_migration_reverted': 'Hoàn tác chuyển Nhà đầu tư',
     'user.self_downgrade': 'Tự hạ cấp', 'user.self_deleted': 'Tự xóa tài khoản', 'job.enqueued': 'Chạy tác vụ dữ liệu',
     'auth.email_verified': 'Xác thực email đăng ký', 'auth.password_reset': 'Tự đặt lại mật khẩu' })[event] || event;
 }
