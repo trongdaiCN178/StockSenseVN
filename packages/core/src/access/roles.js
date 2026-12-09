@@ -18,40 +18,23 @@ const commonUserCapabilities = [
   'account.manage.self',
 ];
 
+// One investor feature set (owner decision 2026-12-09): retail and trader get the same capabilities.
+const investorCapabilities = [
+  ...commonUserCapabilities,
+  'symbols.read', 'forecast.read', 'news.read', 'history.read', 'history.csv.export',
+  'watchlist.manage.self', 'alerts.manage.self', 'screener.read', 'screener.saved.manage.self',
+  'portfolio.manage.self', 'portfolio.import.self', 'plans.manage.self',
+  'plans.calculate.rr', 'plans.calculate.quantity', 'profile.investment.manage.self',
+  'journal.read.self', 'journal.update.self', 'journal.manual.create.self',
+  'journal.stats.read.self', 'chat.use.self', 'reports.symbol.export',
+  'reports.portfolio.export.self', 'reports.plan.export.self',
+  'reports.journal.export.self', 'notifications.channels.manage.self',
+];
+
 export const ROLE_CAPABILITIES = Object.freeze({
-  [ROLES.RETAIL]: [
-    ...commonUserCapabilities,
-    'symbols.read', 'forecast.read',
-    'news.read', 'history.read', 'watchlist.manage.self', 'alerts.manage.self',
-    'screener.read', 'portfolio.manage.self', 'plans.manage.self',
-    'plans.calculate.rr', 'journal.read.self', 'journal.update.self',
-    'chat.use.self', 'reports.symbol.export', 'reports.portfolio.export.self',
-    'reports.plan.export.self', 'notifications.channels.manage.self',
-  ],
-  [ROLES.TRADER]: [
-    ...commonUserCapabilities,
-    'symbols.read', 'forecast.read', 'news.read', 'history.read',
-    'watchlist.manage.self', 'alerts.manage.self', 'screener.read', 'screener.saved.manage.self', 'portfolio.manage.self',
-    'portfolio.import.self', 'plans.manage.self',
-    'plans.calculate.rr', 'plans.calculate.quantity', 'profile.investment.manage.self',
-    'journal.read.self', 'journal.update.self', 'journal.manual.create.self',
-    'journal.stats.read.self', 'chat.use.self', 'reports.symbol.export',
-    'reports.portfolio.export.self', 'reports.plan.export.self',
-    'reports.journal.export.self', 'notifications.channels.manage.self',
-  ],
-  [ROLES.ANALYST]: [
-    ...commonUserCapabilities,
-    'symbols.read', 'forecast.read', 'news.read', 'history.read',
-    'history.csv.export', 'watchlist.manage.self', 'alerts.manage.self',
-    'screener.read', 'screener.saved.manage.self',
-    'portfolio.manage.self', 'portfolio.import.self',
-    'plans.manage.self', 'plans.calculate.rr', 'plans.calculate.quantity',
-    'profile.investment.manage.self', 'journal.read.self', 'journal.update.self',
-    'journal.manual.create.self', 'journal.stats.read.self', 'chat.use.self',
-    'reports.symbol.export', 'reports.portfolio.export.self',
-    'reports.plan.export.self', 'reports.journal.export.self',
-    'admin.chat-log.read.redacted', 'notifications.channels.manage.self',
-  ],
+  [ROLES.RETAIL]: investorCapabilities,
+  [ROLES.TRADER]: investorCapabilities,
+  [ROLES.ANALYST]: [...investorCapabilities, 'admin.chat-log.read.redacted'],
   [ROLES.ADMIN]: [
     'market.read', 'alerts.inbox.read.self', 'admin.users.manage', 'admin.jobs.read',
     'admin.jobs.enqueue', 'admin.audit.read',

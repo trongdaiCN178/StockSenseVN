@@ -304,7 +304,7 @@ export function SymbolQuickView({ symbol }) {
             <Disclaimer />
           </> : <p className="muted">{NOT_ANALYSED}: mã này không có dự báo T+2/T+5.</p>)}
 
-          {tab === 'pulse' && <SessionPulse symbol={symbol} riskLevel={band?.bands?.t2?.riskLevel ?? null} detailed={user.role !== 'retail'} />}
+          {tab === 'pulse' && <SessionPulse symbol={symbol} riskLevel={band?.bands?.t2?.riskLevel ?? null} />}
           {tab === 'settle' && <SettlementCard symbol={symbol} />}
 
           {tab === 'stats' && stats && <div className="sqv-stats">

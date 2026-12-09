@@ -209,7 +209,7 @@ export function SymbolDetailPage({ symbol }) {
 
     {tab === 'session' && <div className="grid">
       {NV1 && <section className="card"><div className="card-h"><h2>Nhịp phiên</h2><span className="small muted">Hôm nay biến động bình thường hay bất thường với chính {symbol}?</span></div>
-        <SessionPulse symbol={symbol} riskLevel={band?.bands?.t2?.riskLevel ?? null} detailed={user.role !== 'retail'} /></section>}
+        <SessionPulse symbol={symbol} riskLevel={band?.bands?.t2?.riskLevel ?? null} /></section>}
       {NV2 && <section className="card"><div className="card-h"><h2>Lịch thanh toán</h2><span className="small muted">Mua hôm nay thì bán được từ phiên nào?</span></div>
         <SettlementCard symbol={symbol} /></section>}
     </div>}

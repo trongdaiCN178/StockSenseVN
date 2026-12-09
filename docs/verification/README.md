@@ -95,11 +95,13 @@ Evidence cũ không chứng minh code mới: so `git.sha` và `git.dirty_sha256`
 | Lưu bộ lọc | `/screener` | `/screener/saved-filters` | `screener.saved.manage.self` | menu Screener |
 | Import danh mục | `/portfolio` | `POST /portfolio/transactions/import` | `portfolio.import.self` | menu Portfolio |
 | Khối lượng theo vốn/rủi ro | `/plans` | `POST /plans/calc`, `POST /plans` | `plans.calculate.quantity` | menu Trade Plan |
-| Session Pulse chi tiết | `/symbols/:sym`, quick view | `GET /symbols/:sym/pulse-profile` | so sánh `role !== 'retail'` ở web | trang mã |
+| Session Pulse chi tiết | `/symbols/:sym` tab "Nhịp & thanh toán", quick view | `GET /symbols/:sym/pulse-profile` | ai mở được trang mã (`symbols.read`); không còn so sánh role | trang mã |
 | Người dùng & audit (admin) | `/admin/users` | `/admin/users*`, `/admin/audit` | `admin.users.manage`, `admin.audit.read` | Quản trị |
 | Nhật ký Chat (admin) | `/admin/chat-log` | `GET /admin/chat-log` | `admin.chat-log.read.redacted` | Quản trị |
-| Xuất lịch sử giá CSV | trang mã (ẩn) | `GET /symbols/:sym/history.csv` | `history.csv.export` + cờ `HISTORY_CSV_EXPORT_ENABLED` (đang `false`) | — |
+| Xuất lịch sử giá CSV | trang mã (ẩn) | `GET /symbols/:sym/history.csv` | `history.csv.export` (nhà đầu tư, từ Pha 2) + cờ `HISTORY_CSV_EXPORT_ENABLED` (giữ `false`) | — |
 
+- **Pha 2 (2026-12-09):** retail và trader dùng chung một danh sách quyền (`investorCapabilities`): import, khối lượng, hồ sơ đầu tư,
+  Journal thủ công/thống kê/PDF, lưu bộ lọc, Nhịp phiên chi tiết. Không thêm quota: PDF Journal 55 ms trên harness, giới hạn chung 300 request/phút/người.
 - **Đã xoá (2026-12-09):** tự nâng/hạ cấp retail ↔ trader và yêu cầu quyền Analyst (API, trang Admin, openapi). Đổi role chỉ còn qua
   Admin (`PATCH /admin/users/:id`). Bảng `role_requests` (trống) chờ migration Pha 3; 3 bản ghi `trader_terms` cũ vẫn hiện trong lịch sử đồng ý.
 - **Scenario:** `roles` (profile `ui`): API + trình duyệt với tài khoản seed retail, trader, admin.

@@ -161,8 +161,8 @@ describe('chat trap questions are refused or answered with NO_DATA', () => {
   it('hides features the role does not have', async () => {
     const admin = await ask('Danh mục của tôi', { id: 'a', role: 'admin' });
     expect(admin.content.startsWith(NO_DATA)).toBe(true);
-    const retail = await ask('Nhật ký của tôi', { id: 'a', role: 'retail' });
-    expect(retail.content).not.toContain('có lãi');
+    const adminJournal = await ask('Nhật ký của tôi', { id: 'a', role: 'admin' });
+    expect(adminJournal.content.startsWith(NO_DATA)).toBe(true);
   });
 
   it('output filter replaces buy/sell wording and price targets', () => {
