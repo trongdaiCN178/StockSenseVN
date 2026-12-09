@@ -81,7 +81,11 @@ try {
   check((await investor2(`/chat/sessions/${tSession}/messages`, { content: 'Giá FPT' })).status === 404, "investor2 cannot post into investor's chat (404)");
   check((await investor2(`/chat/sessions/${tSession}/messages`, { content: 'Giá FPT', clientMessageId })).status === 404, "investor2 cannot replay investor's message id (404)");
   check((await investor2(`/chat/sessions/${tSession}`, undefined, 'DELETE')).status === 404, "investor2 cannot delete investor's chat (404)");
-  check((await investor(`/chat/sessions/${tSession}/messages`)).body?.data?.items?.length === 2, "investor's chat is intact");
+  // Since e539310 (2026-12-04) the server keeps one metadata row per answer (no text, so the list API returns none):
+  // intact = the session still opens and its answer row is still stored.
+  const stillThere = (await investor(`/chat/sessions/${tSession}/messages`)).status === 200 &&
+    (await app.query('SELECT count(*)::int AS n FROM chat_messages WHERE session_id = $1', [tSession])).rows[0].n === 1;
+  check(stillThere, "investor's chat is intact (session opens, its one answer row is stored)");
   const aSession = (await investor2('/chat/sessions', {})).body.data.session.id;
   const own = await investor2(`/chat/sessions/${aSession}/messages`, { content: 'Giá FPT', clientMessageId });
   check(own.status === 200 && own.body.data.message.id !== asked.body.data.message.id, 'the same message id in another account is a new question');
