@@ -115,25 +115,25 @@ Cột "Lần chạy" là run_id trong `.verify-runs/` (máy local, git-ignored);
 | AC-EV-01 | Evidence không chứa cookie phiên | quét file evidence | result.json | PASS | mọi scenario |
 | AC-EV-02 | Evidence không chứa `LMSTUDIO_API_KEY` | quét file evidence (`ci/verify.sh`) | result.json | PASS | 20261208T094700Z-chat-live-3ada |
 | AC-CHAT-08 | 404/409/429 (phiên người khác, trùng id, hết hạn mức) | HTTP | — | NOT_RUN trong harness; có ở acceptance staging | — |
-| AC-ROLE-00 | Đăng nhập tài khoản seed (nhà đầu tư, nhà đầu tư thứ hai, admin) = 200 | HTTP | result.json | — | — |
-| AC-ROLE-01 | Mở rộng: `ROLES` gán được chỉ còn investor, admin; retail/trader/analyst vẫn được nhận biết. Thu hẹp: `roles.js` chỉ còn investor, admin | import roles.js | result.json | — | — |
-| AC-ROLE-02 | Không role nào còn quyền chết hoặc quyền của luồng đã xoá | import roles.js | result.json | — | — |
-| AC-ROLE-03 | Sau seed không còn tài khoản analyst (từ giai đoạn mở rộng) | SQL | result.json | — | — |
-| AC-ROLE-04 | `/me/upgrade/trader`, `/me/downgrade/retail`, `/me/role-requests`, `/admin/role-requests*` = 404 | HTTP | result.json | — | — |
-| AC-ROLE-05 | `GET /admin/chat-log`: admin 200, nhà đầu tư 403, chưa đăng nhập 401 | HTTP | result.json | — | — |
-| AC-ROLE-08 | Nhà đầu tư dùng được import, khối lượng, hồ sơ đầu tư, Journal (thủ công, thống kê, PDF), lưu bộ lọc | HTTP | roles-features.json | — | — |
-| AC-ROLE-09 | Admin PATCH: không sửa chính mình (409); luôn còn một admin (`LAST_ADMIN`, kiểm ở repository vì API không chạm tới được) | HTTP + repository | result.json | — | — |
-| AC-ROLE-10 | Nhà đầu tư không tự nâng thành admin (hồ sơ kèm `role`, PATCH chính mình, tạo user) | HTTP | result.json | — | — |
-| AC-ROLE-11 | Đăng ký mới nhận role mặc định, bỏ qua `role` trong payload | HTTP + SQL | result.json | — | — |
-| AC-ROLE-12 | Admin không gán được role ngoài `ROLES` (422) | HTTP | result.json | — | — |
-| AC-ROLE-13 | Mở rộng: tài khoản còn giữ retail/trader/analyst đăng nhập và dùng được như trước | HTTP + SQL | result.json | — | — |
-| AC-ROLE-14 | Thu hẹp: CHECK của DB từ chối retail, trader, analyst | SQL | result.json | — | — |
-| AC-ROLE-UI-01 | Menu nhà đầu tư không còn "Đánh giá mô hình" (chữ, `data-tip`, `title`) | trình duyệt | roles-ui.txt | — | — |
-| AC-ROLE-UI-02 | `/settings/account` không còn nâng/hạ cấp, yêu cầu Analyst; "Đồng ý đã lưu" vẫn hiện | trình duyệt | roles-account.png | — | — |
-| AC-ROLE-UI-03 | Admin còn "Nhật ký Chat", không còn tab "Yêu cầu nâng quyền" | trình duyệt | roles-admin.png | — | — |
-| AC-ROLE-UI-04 | Không có lỗi JavaScript chưa bắt | trình duyệt | result.json | — | — |
-| AC-ROLE-UI-05 | Nhà đầu tư thấy Journal thủ công + xuất PDF, bộ lọc đã lưu, khối lượng | trình duyệt | roles-journal.png, roles-screener.png, roles-plans.png | — | — |
-| AC-ROLE-UI-06 | Nhà đầu tư thấy Nhịp phiên chi tiết | trình duyệt, cần bảng giá trực tuyến | diễn tập release | NOT_RUN trong harness | — |
+| AC-ROLE-00 | Đăng nhập tài khoản seed (nhà đầu tư, nhà đầu tư thứ hai, admin) = 200 | HTTP | result.json | PASS | 20261209T150053Z-roles-1494 |
+| AC-ROLE-01 | Mở rộng: `ROLES` gán được chỉ còn investor, admin; retail/trader/analyst vẫn được nhận biết. Thu hẹp: `roles.js` chỉ còn investor, admin | import roles.js | result.json | PASS | như trên |
+| AC-ROLE-02 | Không role nào còn quyền chết hoặc quyền của luồng đã xoá | import roles.js | result.json | PASS | như trên |
+| AC-ROLE-03 | Sau seed không còn tài khoản analyst (từ giai đoạn mở rộng) | SQL | result.json | PASS | như trên |
+| AC-ROLE-04 | `/me/upgrade/trader`, `/me/downgrade/retail`, `/me/role-requests`, `/admin/role-requests*` = 404 | HTTP | result.json | PASS | như trên |
+| AC-ROLE-05 | `GET /admin/chat-log`: admin 200, nhà đầu tư 403, chưa đăng nhập 401 | HTTP | result.json | PASS | như trên |
+| AC-ROLE-08 | Nhà đầu tư dùng được import, khối lượng, hồ sơ đầu tư, Journal (thủ công, thống kê, PDF), lưu bộ lọc | HTTP | roles-features.json | PASS | như trên |
+| AC-ROLE-09 | Admin PATCH: không sửa chính mình (409); luôn còn một admin (`LAST_ADMIN`, kiểm ở repository vì API không chạm tới được) | HTTP + repository | result.json | PASS | như trên |
+| AC-ROLE-10 | Nhà đầu tư không tự nâng thành admin (hồ sơ kèm `role`, PATCH chính mình, tạo user) | HTTP | result.json | PASS | như trên |
+| AC-ROLE-11 | Đăng ký mới nhận role mặc định, bỏ qua `role` trong payload | HTTP + SQL | result.json | PASS | như trên |
+| AC-ROLE-12 | Admin không gán được role ngoài `ROLES` (422) | HTTP | result.json | PASS | như trên |
+| AC-ROLE-13 | Mở rộng: tài khoản còn giữ retail/trader/analyst đăng nhập và dùng được như trước | HTTP + SQL | result.json | PASS (giai đoạn expand) | 20261209T144617Z-roles-562a |
+| AC-ROLE-14 | Thu hẹp: CHECK của DB từ chối retail, trader, analyst | SQL | result.json | PASS | như trên |
+| AC-ROLE-UI-01 | Menu nhà đầu tư không còn "Đánh giá mô hình" (chữ, `data-tip`, `title`) | trình duyệt | roles-ui.txt | PASS | như trên |
+| AC-ROLE-UI-02 | `/settings/account` không còn nâng/hạ cấp, yêu cầu Analyst; "Đồng ý đã lưu" vẫn hiện | trình duyệt | roles-account.png | PASS | như trên |
+| AC-ROLE-UI-03 | Admin còn "Nhật ký Chat", không còn tab "Yêu cầu nâng quyền" | trình duyệt | roles-admin.png | PASS | như trên |
+| AC-ROLE-UI-04 | Không có lỗi JavaScript chưa bắt | trình duyệt | result.json | PASS | như trên |
+| AC-ROLE-UI-05 | Nhà đầu tư thấy Journal thủ công + xuất PDF, bộ lọc đã lưu, khối lượng | trình duyệt | roles-journal.png, roles-screener.png, roles-plans.png | PASS | như trên |
+| AC-ROLE-UI-06 | Nhà đầu tư thấy Nhịp phiên chi tiết | trình duyệt, cần bảng giá trực tuyến | `~/backups/stocksense-daily/rehearsal-roles-2026-12-09/*-pulse.png` | NOT_RUN trong harness; PASS ở diễn tập (bản build qua Caddy, SSI thật) | diễn tập 2026-12-09 |
 
 Tiêu chí đã sửa: AC-UI-02 ban đầu đòi chuyển sang `/overview` sau đăng nhập; app giữ người dùng ở trang được bảo vệ họ đã mở
 (hành vi đúng, `App.jsx`), nên tiêu chí thành "ở lại `/chat`". Lần FAIL đó: `20261208T094212Z-chat-ui-ee7f`.
@@ -209,3 +209,24 @@ Vẫn cần duyệt: push, chạy `chat-ui` trên CI (cài Chromium trên agent)
   nhánh `ci/hardening` chờ duyệt có thêm stage chạy nó. Bước tiếp: in `fuser "$CI_STATE/lock"` khi bước đó FAIL để biết ai giữ khoá.
 - **Chưa chứng minh:** stage Jenkins trên agent thật (job `stocksense` build `origin/main`, commit chưa push; agent cần sudo để
   kiểm tra): đã diễn tập đúng các lệnh của stage trên bản clone sạch của commit, không có `jq` trên PATH.
+
+### 2026-12-09 (tiếp): Pha 2, release mở rộng → thu hẹp, diễn tập
+
+- **Đã thay đổi:** nhánh `fix/seed-demo-guard` (seed chỉ chạy trên `*_staging`/`*_test` hoặc `SEED_DEMO_ALLOW_DB`, mật khẩu demo từ
+  `SEED_DEMO_PASSWORD`, harness/smoke sinh ngẫu nhiên); trên đó `feature/roles-phase1`: Pha 2, migration 039, bản mở rộng (khoá
+  `investor`), `deploy/roles-to-investor.sh`, `deploy/check-roles-known.mjs`, bản thu hẹp, migration 040; scenario `roles` đọc giai đoạn
+  từ `roles.js`; API harness có `PUBLIC_APP_URL`, `REPORT_FONT_PATH`, `AUTH_RATE_LIMIT_SECRET` (ngẫu nhiên, `<redacted>`).
+- **Theo giai đoạn:** before-expand `20261209T144424Z-roles-8db0` 17/17 · expand `20261209T144617Z-roles-562a` 20/20 ·
+  contract trước 040 `20261209T144845Z-roles-5dc5` 19/19 (AC-ROLE-14 NOT_RUN) · contract + 040 (HEAD `bd0e20e`):
+  `20261209T150053Z-roles-1494` 20/20, `20261209T150059Z-chat-rules-72d0` 12/12, `20261209T150100Z-chat-agent-fallback-6927` 6/6,
+  `20261209T150107Z-chat-ui-ada2` 6/6, negative `20261209T150110Z-chat-rules-negative-7723` FAIL đúng AC-CHAT-04d · vitest 929/929 · smoke exit 0.
+- **Diễn tập release** (bản build web qua Caddy, API thật, Postgres tạm khôi phục từ dump live 21:47 và dump staging):
+  xem `docs/release/2026-12-09-roles-release.md` mục "Diễn tập 2026-12-09".
+- **Lỗi của scenario và công cụ đã sửa trước khi tin kết quả:** (1) thứ tự gọi làm thu hồi phiên (Pha 1); (2) nhãn menu nằm trong `data-tip` (Pha 1);
+  (3) bấm tab "Nhịp & thanh toán" bằng role `button` không trúng (tab không phải button): bấm theo chữ; (4) Nhịp phiên cần bảng giá trực tuyến,
+  harness tắt nên tách thành AC-ROLE-UI-06 NOT_RUN thay vì nới tiêu chí; (5) diễn tập: `$!` là PID subshell nên API R0 còn giữ cổng và lượt đầu
+  bước a thực chất đo R0 (đã bỏ kết quả, sửa: dừng theo tiến trình nghe cổng, kiểm `cwd`, phép thử 404 chứng minh code); (6) diễn tập: bản build
+  đầu ở chế độ mock (envDir là gốc repo) nên build lại với các dòng `VITE_*` của live; (7) acceptance `chat-access` kỳ vọng 2 tin nhắn,
+  sai từ e539310 (2026-12-04, không lưu câu hỏi): sửa thành phiên mở được + 1 dòng trả lời trong DB.
+- **Chưa chứng minh:** chạy trên live (chờ owner); tải đồng thời; email đăng ký thật (không có nhà cung cấp email trong harness/diễn tập).
+
