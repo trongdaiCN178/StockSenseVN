@@ -20,7 +20,7 @@ export const BASE = env.BASE;
 export const db = new pg.Pool({ connectionString: env.DATABASE_URL, max: 2 });
 const started = new Date();
 const assertions = [];
-const secrets = new Set(); // session cookies: evidence must not contain them
+const secrets = new Set(); // session cookies and the demo password: evidence must not contain them
 const artifacts = [];
 
 // One acceptance check. criterion: the AC id in docs/verification/README.md.
@@ -36,9 +36,12 @@ export async function http(path, { body, method, cookie } = {}) {
   return { status: res.status, headers: res.headers, body: await res.json().catch(() => null) };
 }
 
-// Demo account from db/seed-demo.js; it exists only in the throwaway database.
+// Demo account from db/seed-demo.js; it exists only in the throwaway database. The password is random per environment.
+export const DEMO_PASSWORD = env.SEED_DEMO_PASSWORD;
+if (!DEMO_PASSWORD) { console.error('thiếu SEED_DEMO_PASSWORD: chạy qua ci/verify.sh'); process.exit(2); }
+secrets.add(DEMO_PASSWORD);
 export async function login(role) {
-  const res = await http('/auth/login', { body: { email: `${role}@stocksense.vn`, password: `${role}12345678` } });
+  const res = await http('/auth/login', { body: { email: `${role}@stocksense.vn`, password: DEMO_PASSWORD } });
   const cookie = res.headers.getSetCookie()[0]?.split(';')[0] ?? null;
   if (cookie) secrets.add(cookie.split('=')[1]);
   return { status: res.status, cookie };

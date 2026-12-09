@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { join } from 'node:path';
 import { marketMock } from '../../../mocks/market.js';
-import { check, db, finish, save, secret } from '../lib.mjs';
+import { DEMO_PASSWORD, check, db, finish, save, secret } from '../lib.mjs';
 
 const WEB = process.env.WEB_URL;
 if (!WEB) { console.error('thiếu WEB_URL: scenario cần profile ui'); process.exit(2); }
@@ -34,7 +34,7 @@ try {
 
   // Log in through the form (demo account of the throwaway database).
   await page.fill('#lg-e', 'trader@stocksense.vn');
-  await page.fill('#lg-p', 'trader12345678');
+  await page.fill('#lg-p', DEMO_PASSWORD);
   await page.click('form.login-form button[type=submit]');
   // Logging in on a protected page keeps the user there (App.jsx redirects only from /login, /register, /forgot-password).
   const composer = await page.locator('#chat-message').waitFor().then(() => true, () => false);

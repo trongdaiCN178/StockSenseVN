@@ -6,6 +6,7 @@ import pg from 'pg';
 import { createChatQuota } from '../src/chat/quota.js';
 
 const { BASE = 'http://127.0.0.1:3200', DATABASE_URL, API_PORT } = process.env;
+if (!process.env.SEED_DEMO_PASSWORD) throw new Error('SEED_DEMO_PASSWORD is required: the demo password this staging database was seeded with');
 if (!DATABASE_URL || !new URL(DATABASE_URL).pathname.endsWith('_staging')) throw new Error('refusing: DATABASE_URL is not a _staging database');
 if (new URL(BASE).port !== String(API_PORT)) throw new Error(`refusing: BASE ${BASE} is not the staging API port ${API_PORT}`);
 
@@ -14,7 +15,7 @@ const check = (ok, label) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`); 
 
 async function login(role) {
   const r = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: `${role}@stocksense.vn`, password: `${role}12345678` }) });
+    body: JSON.stringify({ email: `${role}@stocksense.vn`, password: process.env.SEED_DEMO_PASSWORD }) });
   if (!r.ok) throw new Error(`login ${role}: HTTP ${r.status}`);
   const cookie = r.headers.getSetCookie()[0].split(';')[0];
   return async (path, body, method) => {

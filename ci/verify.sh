@@ -91,7 +91,9 @@ do_up() {   # profile; caller holds the lock
   [ "$actual" = "verify_staging|$CI_PG_DIR/data" ] || blocked "psql nối nhầm database: $actual"
   log '--- migrate + seed (fixture: db/seed-demo.js, mocks/market.js)'
   clean_env DATABASE_URL="$DATABASE_URL" node db/migrate.js > "$CI_PG_DIR/migrate.log" 2>&1 || { tail -n 20 "$CI_PG_DIR/migrate.log" >&2; blocked 'migrate lỗi'; }
-  clean_env DATABASE_URL="$DATABASE_URL" node db/seed-demo.js > "$CI_PG_DIR/seed.log" 2>&1 || { tail -n 20 "$CI_PG_DIR/seed.log" >&2; blocked 'seed lỗi'; }
+  # Demo password: random per environment, kept in the run dir (removed by down), passed only to seed and scenarios.
+  (umask 077; printf 'Vf-%s' "$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')" > "$CI_PG_DIR/seed-password")
+  clean_env DATABASE_URL="$DATABASE_URL" SEED_DEMO_PASSWORD="$(cat "$CI_PG_DIR/seed-password")" node db/seed-demo.js > "$CI_PG_DIR/seed.log" 2>&1 || { tail -n 20 "$CI_PG_DIR/seed.log" >&2; blocked 'seed lỗi'; }
   local api_env=(API_HOST=127.0.0.1 API_PORT=$API_PORT DATABASE_URL="$DATABASE_URL" PRICE_CATCHUP=off LIVE_BOARD_INTERVAL_MS=0 DNSE_CHART_ENABLED=false)
   local secret_env=()
   if [ "$profile" = live ]; then
@@ -179,7 +181,7 @@ cmd_run() {
   log "--- scenario $scenario (run_id $run_id, môi trường $([ -n "$auto" ] && echo 'mới' || echo 'có sẵn'))"
   clean_env BASE="$base" DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' "$run_dir/api-env.txt")" EVIDENCE_DIR="$evidence" RUN_ID="$run_id" \
     SCENARIO="$scenario" PROFILE="$profile" API_LOG="$run_dir/api.log" FAKE_LLM_URL="$llm" WEB_URL="$web" PG_VERSION="$("$PGBIN/postgres" --version)" \
-    VERIFY_TAMPER="${tamper:+fpt-close}" VERIFY_COMMAND="bash ci/verify.sh run $scenario $*" \
+    VERIFY_TAMPER="${tamper:+fpt-close}" VERIFY_COMMAND="bash ci/verify.sh run $scenario $*" SEED_DEMO_PASSWORD="$(cat "$run_dir/seed-password")" \
     node "ci/verify/scenarios/$scenario.mjs" >&2 || rc=$?
   [ -f "$evidence/result.json" ] || blocked "scenario không ghi result.json (exit $rc): lỗi harness hoặc môi trường, xem log ở trên"
   if [ "$profile" = live ]; then   # the LM Studio key must not be in any evidence file

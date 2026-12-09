@@ -39,7 +39,8 @@ cp .env.example .env                                   # PowerShell: Copy-Item .
 cp apps/web/.env.real.example apps/web/.env.local      # web gọi API thật
 docker compose up -d db
 npm run db:migrate
-npm run db:seed:demo
+# Database dev mặc định tên `stocksense` (trùng tên database live), nên phải cho phép rõ ràng; tự chọn mật khẩu demo.
+SEED_DEMO_ALLOW_DB=stocksense SEED_DEMO_PASSWORD='<mật khẩu demo>' npm run db:seed:demo
 ```
 
 `db:seed:demo` nạp 30 mã theo dõi, dự báo mẫu và 4 tài khoản demo. 15 mã HOSE do nhóm mô hình chốt (FPT, VNM, STB, ACB, SSI, VIC, HPG, VCB, MSN, MBB, GAS, MWG, VPB, VRE, TCB) có dự báo và trang chi tiết; 15 mã còn lại (BID, CTG, HDB, VHM, PLX, SAB, VJC, GVR, DGC, PNJ, REE, KDH trên HOSE; SHS, PVS, IDC trên HNX) chỉ hiện giá trên Tổng quan, Bảng giá, Screener và tìm kiếm (`symbols.analysis_enabled = false`); bấm vào sẽ báo "Hệ thống chưa hỗ trợ phân tích sâu mã này". Rổ VN30/VN100/HNX30 dùng cho bộ lọc nhóm là danh sách cố định trong bảng `index_memberships` (migration 023). Chạy lại lệnh này sẽ đặt lại mật khẩu và mở khóa các tài khoản demo; dùng `node --env-file=.env db/seed-demo.js --market-only` để chỉ cập nhật danh sách mã và dữ liệu mẫu mà không đụng tới tài khoản. Lệnh này không ghi đè giá thật từ SSI và tắt các mã không thuộc danh sách.
@@ -87,7 +88,7 @@ Worker (container `worker`, hoặc `npm run worker:admin-jobs:watch` nếu khôn
 
 ## Tài khoản
 
-Tài khoản demo do `db:seed:demo` tạo (`retail@`, `trader@`, `analyst@`, `admin@stocksense.vn`); mật khẩu đặt trong `db/seed-demo.js`. Chỉ dùng cho máy dev, không chạy seed trên bản công khai (seed đặt lại mật khẩu về mặc định).
+Tài khoản demo do `db:seed:demo` tạo (`retail@`, `trader@`, `analyst@`, `admin@stocksense.vn`); mật khẩu chung lấy từ biến `SEED_DEMO_PASSWORD` (bắt buộc). Seed chỉ chạy trên database tên kết thúc `_staging` hoặc `_test`; database khác cần `SEED_DEMO_ALLOW_DB=<tên database>`. Chỉ dùng cho máy dev, không chạy seed trên bản công khai (seed đặt lại mật khẩu về mặc định).
 
 Cách có tài khoản khác:
 

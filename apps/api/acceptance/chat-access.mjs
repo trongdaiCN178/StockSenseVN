@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
 const { BASE = 'http://127.0.0.1:3200', DATABASE_URL, API_PORT, CHAT_MARKET_DATABASE_URL } = process.env;
+if (!process.env.SEED_DEMO_PASSWORD) throw new Error('SEED_DEMO_PASSWORD is required: the demo password this staging database was seeded with');
 for (const [name, url] of [['DATABASE_URL', DATABASE_URL], ['CHAT_MARKET_DATABASE_URL', CHAT_MARKET_DATABASE_URL]]) {
   if (url && !new URL(url).pathname.endsWith('_staging')) throw new Error(`refusing: ${name} is not a _staging database`);
 }
@@ -22,7 +23,7 @@ const check = (ok, label) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`); 
 
 async function login(role) {
   const r = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: `${role}@stocksense.vn`, password: `${role}12345678` }) });
+    body: JSON.stringify({ email: `${role}@stocksense.vn`, password: process.env.SEED_DEMO_PASSWORD }) });
   if (!r.ok) throw new Error(`login ${role}: HTTP ${r.status}`);
   const cookie = r.headers.getSetCookie()[0].split(';')[0];
   return async (path, body, method) => {

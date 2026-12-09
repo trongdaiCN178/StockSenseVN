@@ -56,7 +56,16 @@ first=$(migrations)
 node db/migrate.js > "$CI_PG_DIR/migrate2.log"
 [ "$(migrations)" = "$first" ] || fail "lần migrate thứ hai đã thay đổi schema_migrations"
 
+echo "--- Seed từ chối database ngoài danh sách cho phép, kể cả khi có mật khẩu"
+rc=0; DATABASE_URL="postgresql:///stocksense?host=/nonexistent" SEED_DEMO_PASSWORD="Vf-guard-check-1" node db/seed-demo.js 2>/dev/null || rc=$?
+[ "$rc" = 2 ] || fail "seed với database 'stocksense' trả $rc, mong đợi 2 (từ chối trước khi kết nối)"
+rc=0; SEED_DEMO_PASSWORD= node db/seed-demo.js 2>/dev/null || rc=$?
+[ "$rc" = 2 ] || fail "seed không có SEED_DEMO_PASSWORD trả $rc, mong đợi 2"
+
 echo "--- Nạp seed và giá trị nhận diện riêng của build"
+# Random demo password for this throwaway database only; never printed.
+SEED_DEMO_PASSWORD="Vf-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+export SEED_DEMO_PASSWORD
 node db/seed-demo.js
 sentinel="CI-${BUILD_NUMBER:-local}-$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')"
 updated=$(sql -v s="$sentinel" <<<"update symbols set name = :'s' where symbol = 'FPT' returning symbol;")
@@ -75,8 +84,8 @@ code=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' "$BASE/me" || true)
 grep -q 'auth source: postgres' "$CI_PG_DIR/api.log" || fail "API không dùng PostgreSQL"
 
 # Demo account from db/seed-demo.js; it exists only in this throwaway database.
-code=$(curl -s -o /dev/null --max-time 10 -c "$CI_PG_DIR/cookies" -w '%{http_code}' -H 'content-type: application/json' \
-  -d '{"email":"retail@stocksense.vn","password":"retail12345678"}' "$BASE/auth/login" || true)
+code=$(node -e 'process.stdout.write(JSON.stringify({ email: "retail@stocksense.vn", password: process.env.SEED_DEMO_PASSWORD }))' |
+  curl -s -o /dev/null --max-time 10 -c "$CI_PG_DIR/cookies" -w '%{http_code}' -H 'content-type: application/json' --data @- "$BASE/auth/login" || true)
 [ "$code" = 200 ] || fail "đăng nhập tài khoản seed trả $code"
 code=$(curl -s -o "$CI_PG_DIR/symbols.json" --max-time 10 -b "$CI_PG_DIR/cookies" -w '%{http_code}' "$BASE/symbols?q=FPT" || true)
 [ "$code" = 200 ] || fail "GET /symbols trả $code"

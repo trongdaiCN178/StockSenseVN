@@ -9,6 +9,7 @@ import { performance } from 'node:perf_hooks';
 import pg from 'pg';
 
 const { BASE = 'http://127.0.0.1:3300', DATABASE_URL, API_PORT } = process.env;
+if (!process.env.SEED_DEMO_PASSWORD) throw new Error('SEED_DEMO_PASSWORD is required: the demo password this staging database was seeded with');
 if (!DATABASE_URL || !new URL(DATABASE_URL).pathname.endsWith('_staging')) throw new Error('refusing: DATABASE_URL is not a _staging database');
 if (new URL(BASE).port !== String(API_PORT)) throw new Error(`refusing: BASE ${BASE} is not the staging API port ${API_PORT}`);
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
@@ -32,7 +33,7 @@ const pool = new pg.Pool({ connectionString: DATABASE_URL });
 const ROLES = ['trader', 'analyst', 'retail']; // admin has no chat.use.self
 async function account(role) {
   const r = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: `${role}@stocksense.vn`, password: `${role}12345678` }) });
+    body: JSON.stringify({ email: `${role}@stocksense.vn`, password: process.env.SEED_DEMO_PASSWORD }) });
   if (!r.ok) throw new Error(`login ${role}: HTTP ${r.status}`);
   const cookie = r.headers.getSetCookie()[0].split(';')[0];
   const call = async (path, body) => {
