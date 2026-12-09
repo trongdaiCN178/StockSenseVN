@@ -1,4 +1,5 @@
 import { API_BASE_URL, download, request } from './client.js';
+import { cached } from './cache.js';
 
 const toQuery = (filters = {}) => new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null).map(([key, value]) => [key, String(value)]));
 
@@ -28,9 +29,9 @@ export const realApi = {
     deleteAccount: (password) => request('/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
   },
   market: {
-    status: () => request('/market/status'),
+    status: () => cached('market.status', 30_000, () => request('/market/status')),
     summary: () => request('/market/summary'),
-    board: () => request('/market/board'),
+    board: () => cached('market.board', 15_000, () => request('/market/board')),
     // Electronic board: every listed stock with bid/ask depth, plus index cards ({ updatedAt, vn30, indices, rows }).
     live: () => request('/market/live'),
     // Server-sent events: `board` carries { updatedAt, rows (changed only), indices? }. `open` also fires on
@@ -48,8 +49,13 @@ export const realApi = {
       sync();
       return () => { document.removeEventListener('visibilitychange', sync); source?.close(); source = null; };
     },
-    symbols: () => request('/symbols'),
+    symbols: () => cached('market.symbols', 60_000, () => request('/symbols')),
     industries: () => request('/industries'),
+    // NV1: forecast bands of the tracked symbols in VND (they change once a day, after the AI-Core batch).
+    bands: () => cached('market.bands', 60_000, () => request('/market/bands')),
+    // NV2: settlement calendar of a buy order placed now, with the bands on their target sessions.
+    settlement: (symbol) => request(`/market/settlement?symbol=${encodeURIComponent(symbol)}`),
+    pulseProfiles: () => cached('market.pulseProfiles', 300_000, () => request('/market/pulse-profiles')),
   },
   screener: {
     run: (filters) => request(`/screener?${toQuery(filters)}`),
@@ -72,12 +78,16 @@ export const realApi = {
     updateStatus: (id, status) => request(`/plans/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
     update: (id, payload) => request(`/plans/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
     close: (id, payload) => request(`/plans/${encodeURIComponent(id)}/close`, { method: 'POST', body: JSON.stringify(payload) }),
+    // NV2: where the levels sit against the bands (descriptions only) and the newest band for an open plan.
+    bandPreview: (payload) => request('/plans/band-preview', { method: 'POST', body: JSON.stringify(payload) }),
+    addBandSnapshot: (id) => request(`/plans/${encodeURIComponent(id)}/band-snapshots`, { method: 'POST' }),
   },
   journal: {
     list: (filters = {}) => request(`/journal?${toQuery({ limit: 50, ...filters })}`),
     update: (id, payload) => request(`/journal/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
     createManual: (payload) => request('/journal', { method: 'POST', body: JSON.stringify(payload) }),
     stats: (period = 'month') => request(`/journal/stats?period=${encodeURIComponent(period)}`),
+    habits: () => request('/journal/habits'),
   },
   profile: {
     get: () => request('/me/profile'),
@@ -87,7 +97,8 @@ export const realApi = {
     sessions: () => request('/chat/sessions'),
     createSession: (title = 'Cuộc trò chuyện mới') => request('/chat/sessions', { method: 'POST', body: JSON.stringify({ title }) }),
     messages: (sessionId, limit = 100) => request(`/chat/sessions/${encodeURIComponent(sessionId)}/messages?limit=${limit}`),
-    sendMessage: (sessionId, content) => request(`/chat/sessions/${encodeURIComponent(sessionId)}/messages`, { method: 'POST', body: JSON.stringify({ content }) }),
+    // clientMessageId: one per press of Send, reused when the same question is sent again after a failure.
+    sendMessage: (sessionId, content, contextSymbol = null, clientMessageId = null, previousTurns = []) => request(`/chat/sessions/${encodeURIComponent(sessionId)}/messages`, { method: 'POST', body: JSON.stringify({ content, ...(contextSymbol ? { context: { symbol: contextSymbol } } : {}), ...(clientMessageId ? { clientMessageId } : {}), ...(previousTurns.length ? { previousTurns } : {}) }) }),
     deleteSession: (sessionId) => request(`/chat/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),
   },
   notifications: {
@@ -102,9 +113,15 @@ export const realApi = {
   },
   symbols: {
     detail: (symbol) => request(`/symbols/${encodeURIComponent(symbol)}`),
+    // NV1: σ/β over 250 sessions and 15-minute volume marks for the session pulse (profile null until the worker ran).
+    pulseProfile: (symbol) => cached(`pulse.${symbol}`, 300_000, () => request(`/symbols/${encodeURIComponent(symbol)}/pulse-profile`)),
     prices: (symbol, range = '6m') => request(`/symbols/${encodeURIComponent(symbol)}/prices?range=${encodeURIComponent(range)}`),
+    // Intraday candles from DNSE: resolution 1, 5, 15, 30 (minutes) or 1H; { items: [{ time (unix s), open, high, low, close, volume }] }.
+    intraday: (symbol, resolution) => request(`/symbols/${encodeURIComponent(symbol)}/intraday?resolution=${encodeURIComponent(resolution)}`),
     nlpNews: (symbol, { from, to } = {}) => request(`/symbols/${encodeURIComponent(symbol)}/nlp-news${from && to ? `?from=${from}&to=${to}` : ''}`),
     nlpNewsTimes: (symbol) => request(`/symbols/${encodeURIComponent(symbol)}/nlp-news/times`),
+    // Past bands of the served model scored on their target session close: { modelVersion, items: [{ status: hit|miss|pending|no_base, ... }] }.
+    forecastHistory: (symbol) => request(`/symbols/${encodeURIComponent(symbol)}/forecast-history`),
     // Server-sent events: `news` fires when this symbol's news changed. `open` also fires on automatic reconnects,
     // where events sent meanwhile are lost, so onUpdate runs on both. A non-2xx answer (expired session) ends the stream silently.
     // The stream is closed while the tab is hidden (many symbol pages would exhaust the browser's per-host HTTP/1.1

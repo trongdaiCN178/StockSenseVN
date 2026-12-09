@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from './auth/AuthContext.jsx';
 import { LoginPage } from './features/auth/LoginPage.jsx';
+import { Landing } from './features/landing/Landing.jsx';
 import { OverviewPage } from './features/market-overview/OverviewPage.jsx';
 import { AppShell } from './app/AppShell.jsx';
 import { RequireCapability } from './app/RequireCapability.jsx';
@@ -29,6 +30,8 @@ import { AccountPage } from './features/settings/AccountPage.jsx';
 import { AdminRoleRequestsPage } from './features/admin/AdminRoleRequestsPage.jsx';
 import { AdminChatLogPage } from './features/admin/AdminChatLogPage.jsx';
 import { AlertsPage } from './features/alerts/AlertsPage.jsx';
+import { LegalPage } from './features/legal/LegalPage.jsx';
+import { LEGAL_DOCS } from './features/legal/legalText.js';
 import { TabbedHub } from './app/TabbedHub.jsx';
 
 const SETTINGS_TABS = [
@@ -64,21 +67,24 @@ export function App() {
     if (user && !user.must_change_password && ['/login', '/forgot-password', '/register'].includes(pathname)) navigate(user.role === 'admin' ? '/admin' : '/overview');
   }, [user, pathname]);
 
+  if (LEGAL_DOCS[pathname]) return <LegalPage path={pathname} />;
+
   if (loading) {
     return <main className="startup-state" aria-live="polite">Đang tải StockSense VN…</main>;
   }
 
   // Links from emails must work even when this browser is already signed in to another account;
   // otherwise the token would be dropped by the redirect above.
-  if (pathname === '/verify-email') return <VerifyEmailPage />;
-  if (pathname === '/reset-password') return <ResetPasswordPage />;
+  if (pathname === '/verify-email') return <Landing><VerifyEmailPage /></Landing>;
+  if (pathname === '/reset-password') return <Landing><ResetPasswordPage /></Landing>;
 
+  // Signed out: "/" is the landing page; every other address opens it with the matching form on top.
   if (!user) {
-    if (pathname === '/forgot-password') return <ForgotPasswordPage />;
-    if (pathname === '/reset-password') return <ResetPasswordPage />;
-    if (pathname === '/register') return <RegisterPage />;
-    if (pathname === '/verify-email') return <VerifyEmailPage />;
-    return <LoginPage />;
+    const form = pathname === '/' ? null
+      : pathname === '/forgot-password' ? <ForgotPasswordPage />
+        : pathname === '/register' ? <RegisterPage />
+          : <LoginPage />;
+    return <Landing>{form}</Landing>;
   }
 
   if (user.must_change_password) return <ChangePasswordPage mandatory />;
