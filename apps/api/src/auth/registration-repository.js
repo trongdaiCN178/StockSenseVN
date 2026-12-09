@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { CONSENT_VERSION } from '@stocksense/core/legal';
 import { hashPassword } from './password.js';
 import { ApiError } from '../errors.js';
+import { ROLES } from '@stocksense/core/access';
 
 const tokenHash = (token) => createHash('sha256').update(token).digest('hex');
 
@@ -53,8 +54,8 @@ export function createRegistrationRepository(pool) {
 
         const passwordHash = await hashPassword(password);
         const { rows } = await client.query(`INSERT INTO users(email, password_hash, role, full_name, created_via, age_confirmed_at)
-          VALUES ($1, $2, 'retail', $3, 'self_register', now())
-          RETURNING id, email`, [normalizedEmail, passwordHash, fullName?.trim() || null]);
+          VALUES ($1, $2, $4, $3, 'self_register', now())
+          RETURNING id, email`, [normalizedEmail, passwordHash, fullName?.trim() || null, ROLES.INVESTOR]);
         const user = rows[0];
 
         await client.query(`INSERT INTO user_consent(user_id, doc_type, version, channel) VALUES

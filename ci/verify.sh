@@ -208,7 +208,7 @@ case "${1:-}" in
     'chat-agent-fallback	agent	CHAT_AGENT=staging + LLM giả lập: lỗi, treo, bịa số, trả đúng' \
     'chat-ui	ui	Trình duyệt (Playwright): đăng nhập, trang Chat, câu trả lời hiển thị' \
     'chat-live	live	CHAT_AGENT=staging + LM Studio thật (key trong .env); dùng chung với production' \
-    'roles	ui	Phân quyền sau khi gộp vai trò: API + trình duyệt (retail, trader, admin)' ;;
+    'roles	ui	Phân quyền sau khi gộp vai trò: API + trình duyệt (nhà đầu tư, admin; giai đoạn đọc từ roles.js)' ;;
   up) profile=${2:-rules}; case "$profile" in rules|agent|ui|live) ;; *) blocked "profile lạ: $profile (rules|agent|ui|live)" ;; esac; ci_lock || exit 2; do_up "$profile" ;;
   run) shift; cmd_run "$@" ;;
   down) ci_lock || exit 2; do_down ;;

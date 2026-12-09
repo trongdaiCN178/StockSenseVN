@@ -26,9 +26,8 @@ const client = await pool.connect();
 try {
   await client.query('BEGIN');
   const demoUsers = marketOnly ? [] : [
-    ['retail@stocksense.vn', 'retail'],
-    ['trader@stocksense.vn', 'trader'],
-    ['analyst@stocksense.vn', 'analyst'],
+    ['investor@stocksense.vn', 'investor'],
+    ['investor2@stocksense.vn', 'investor'],   // a second investor for the cross-account checks
     ['admin@stocksense.vn', 'admin'],
   ];
   for (const [email, role] of demoUsers) {

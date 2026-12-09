@@ -4,13 +4,13 @@ import { ROLES, ROLE_CAPABILITIES, ROLE_LABELS, hasCapability } from './roles.js
 
 describe('hasCapability', () => {
   it('returns true when the role has the capability', () => {
-    expect(hasCapability(ROLES.RETAIL, 'market.read')).toBe(true);
+    expect(hasCapability(ROLES.INVESTOR, 'market.read')).toBe(true);
     expect(hasCapability(ROLES.ADMIN, 'admin.users.manage')).toBe(true);
   });
 
   it('returns false when the role lacks the capability', () => {
-    expect(hasCapability(ROLES.RETAIL, 'admin.users.manage')).toBe(false);
-    expect(hasCapability(ROLES.TRADER, 'admin.jobs.read')).toBe(false);
+    expect(hasCapability(ROLES.INVESTOR, 'admin.users.manage')).toBe(false);
+    expect(hasCapability(ROLES.INVESTOR, 'admin.jobs.read')).toBe(false);
   });
 
   it('returns false for an unknown role instead of throwing', () => {
@@ -19,7 +19,7 @@ describe('hasCapability', () => {
   });
 
   it('every role capability list only contains unique, known strings', () => {
-    for (const role of Object.values(ROLES)) {
+    for (const role of Object.keys(ROLE_CAPABILITIES)) {
       const capabilities = ROLE_CAPABILITIES[role];
       expect(new Set(capabilities).size).toBe(capabilities.length);
       expect(ROLE_LABELS[role]).toBeTypeOf('string');

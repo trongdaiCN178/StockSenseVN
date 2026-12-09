@@ -28,12 +28,12 @@ async function login(role) {
 }
 
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
-const traderId = (await pool.query(`SELECT id FROM users WHERE email = 'trader@stocksense.vn'`)).rows[0].id;
+const traderId = (await pool.query(`SELECT id FROM users WHERE email = 'investor@stocksense.vn'`)).rows[0].id;
 try {
   await pool.query('DELETE FROM chat_admissions WHERE user_id = $1', [traderId]);
-  const trader = await login('trader');
-  const session = (await trader('/chat/sessions', {})).body.data.session.id;
-  const ask = async (content, context) => (await trader(`/chat/sessions/${session}/messages`, { content, ...(context ? { context: { symbol: context } } : {}) })).body.data.message;
+  const investor = await login('investor');
+  const session = (await investor('/chat/sessions', {})).body.data.session.id;
+  const ask = async (content, context) => (await investor(`/chat/sessions/${session}/messages`, { content, ...(context ? { context: { symbol: context } } : {}) })).body.data.message;
 
   // HTTP cases.
   let m = await ask('FPT T+2, HPG T+5');
@@ -50,7 +50,7 @@ try {
   check(m.items.at(-1)?.status === 'unanswered' && stored.at(-1) === 'unanswered' && m.overallStatus === 'partial',
     'forecast plus an unhandled part: cards, unanswered item stored', stored.join('/'));
   m = await ask('Tin mới về FPT');
-  const page = (await trader('/symbols/FPT/nlp-news')).body.data.items.slice(0, 3).map((item) => item.title);
+  const page = (await investor('/symbols/FPT/nlp-news')).body.data.items.slice(0, 3).map((item) => item.title);
   const listed = page.every((title) => m.content.includes(title));
   check(listed && (page.length ? m.items[0].status === 'served' && m.content.includes('Tối đa 3 tin mỗi mã') : m.items[0].status === 'missing'),
     'news matches the first 3 of the symbol page', `${page.length} on the page`);
@@ -60,7 +60,7 @@ try {
 
   // In-process cases on the same staging data, one read changed each.
   const market = createPostgresMarketRepository(pool);
-  const user = { id: traderId, role: 'trader' };
+  const user = { id: traderId, role: 'investor' };
   const run = (changes, question, extra = {}) => createChatAssistant({ market: { ...market, ...changes }, ...extra }).answer({ user, question });
   const noHpgT5 = { symbol: async (symbol) => {
     const detail = await market.symbol(symbol);

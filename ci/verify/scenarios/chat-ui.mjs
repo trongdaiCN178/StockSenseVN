@@ -1,5 +1,5 @@
 // Scenario chat-ui (profile ui): the real web app (vite dev on 5199, proxied to the harness API) in headless Chromium
-// (Playwright). A trader logs in through the login page, opens /chat, asks, and sees the fixture price on screen.
+// (Playwright). An investor logs in through the login page, opens /chat, asks, and sees the fixture price on screen.
 // The screenshot only supports the assertions. No Playwright trace is kept (it would hold the session cookie).
 import { chromium } from 'playwright';
 import { join } from 'node:path';
@@ -33,7 +33,7 @@ try {
   check('AC-UI-01', 'chưa đăng nhập: /chat hiện form đăng nhập, không hiện ô chat', loginShown && chatHidden, { expected: 'form đăng nhập', actual: { loginShown, chatHidden } });
 
   // Log in through the form (demo account of the throwaway database).
-  await page.fill('#lg-e', 'trader@stocksense.vn');
+  await page.fill('#lg-e', 'investor@stocksense.vn');
   await page.fill('#lg-p', DEMO_PASSWORD);
   await page.click('form.login-form button[type=submit]');
   // Logging in on a protected page keeps the user there (App.jsx redirects only from /login, /register, /forgot-password).

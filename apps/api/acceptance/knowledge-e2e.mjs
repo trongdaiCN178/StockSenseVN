@@ -30,7 +30,7 @@ const CASES = [
 ];
 
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
-const ROLES = ['trader', 'analyst', 'retail']; // admin has no chat.use.self
+const ROLES = ['investor', 'investor2']; // admin has no chat.use.self
 async function account(role) {
   const r = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: `${role}@stocksense.vn`, password: process.env.SEED_DEMO_PASSWORD }) });

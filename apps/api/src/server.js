@@ -169,9 +169,7 @@ const notificationChannels = databaseEnabled ? createNotificationChannelsReposit
 const sessions = new Map();
 const sessionCookie = 'stocksense_session';
 const demoAccounts = new Map([
-  ['retail@stocksense.vn', ROLES.RETAIL],
-  ['trader@stocksense.vn', ROLES.TRADER],
-  ['analyst@stocksense.vn', ROLES.ANALYST],
+  ['investor@stocksense.vn', ROLES.INVESTOR],
   ['admin@stocksense.vn', ROLES.ADMIN],
 ]);
 const demoPasswords = new Map([...demoAccounts.entries()].map(([email, role]) => [email, `${role}12345678`]));

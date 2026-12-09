@@ -51,39 +51,10 @@ Evidence cũ không chứng minh code mới: so `git.sha` và `git.dirty_sha256`
 ### F-CHAT-01 Chat hỏi đáp, tuyến rules
 
 - **Mục đích:** trả lời câu hỏi về giá, dự báo, chỉ báo, tin, kiến thức bằng dữ liệu của hệ thống; không tư vấn mua/bán.
-- **Vai trò:** Retail, Trader, Analyst (quyền `chat.use.self`, `packages/core/src/access/roles.js`). Admin không có.
-- **Cách đến:** web, trang Chat hoặc nút "Mở Chat hỏi đáp" ở trang mã (`apps/web/src/features/chat/ChatPage.jsx`,
-  gọi API qua `apps/web/src/api/realApi.js`). API: `POST /api/v1/chat/sessions`, `POST /api/v1/chat/sessions/:id/messages`.
-- **Điều kiện trước:** đã đăng nhập; có PostgreSQL (không có thì 503 `CHAT_STORE_UNAVAILABLE`); còn hạn mức 10 câu/60 s, 30 câu/ngày.
-- **Hành vi chính:** `handleChatMessage` (`apps/api/src/chat/send.js`) kiểm tra, nhận câu hỏi (quota + idempotency),
-  `assistant.answer` (`apps/api/src/chat/assistant.js`) trả lời, DB chỉ lưu metadata (engine, status, items; không lưu nội dung, migration 038).
-- **Trạng thái liên quan:** 401 chưa đăng nhập · 404 phiên của người khác · 429 hết hạn mức · 409 trùng `clientMessageId` ·
-  mã không theo dõi (không có mục served) · thiếu dữ liệu (`NO_DATA`) · xin tư vấn mua/bán (mục `advice_request` refused).
-- **Code chính:** `apps/api/src/server.js` (route chat ~641–665, cấu hình chat ~113–170), `apps/api/src/chat/{send,assistant,repository,quota}.js`.
-- **Luồng trên web (đã chạy):** mở `/chat` khi chưa đăng nhập → form đăng nhập ngay tại `/chat`; đăng nhập → ở lại `/chat`
-  (`App.jsx` chỉ chuyển sang `/overview` khi đăng nhập từ `/login`, `/register`, `/forgot-password`); gõ câu hỏi, "Gửi câu hỏi",
-  câu trả lời hiện trong `article.chat-message.from-assistant`, nhãn "Trả lời theo dữ liệu, chưa dùng mô hình ngôn ngữ".
-- **Scenario:** `chat-rules` (API), `chat-ui` (trình duyệt). **Giới hạn:** dữ liệu fixture; web là vite dev, không phải bản build Caddy phục vụ; 404/409/429 chưa có trong harness
-  (đã có ở `apps/api/acceptance/chat-quota.mjs`, `chat-access.mjs`, cần DB `_staging`).
-
-### F-CHAT-02 Chat agent (LLM gọi tool) và fallback khi dịch vụ AI lỗi
-
-- **Mục đích:** LLM (LM Studio, `qwen/qwen3.5-9b` trên production) trả lời bằng tool; khi LLM lỗi, treo, hay viết số không có
-  trong kết quả tool thì tuyến rules trả lời và `chat_messages.planner_fallback` ghi lý do.
-- **Vai trò, cách đến, điều kiện trước:** như F-CHAT-01; thêm cờ `CHAT_AGENT=staging` (DB `_staging`) hoặc `on` + `CHAT_AGENT_LIVE=1`.
-- **Hành vi chính:** `assistant.js` (`answer`, `agentAnswer` ~370–470), `apps/api/src/chat/agent/agent.js` (`createAgent.run`),
-  `apps/api/src/chat/planner/client.js` (hàng đợi + ngân sách thời gian), kiểm tra số `ungroundedNumbers` (`agent/guard.js`).
-- **Trạng thái liên quan:** `agent_error` (HTTP lỗi/mạng) · `agent_timeout` (quá ngân sách) · `agent_number` (số không có nguồn) ·
-  `agent_advice`, `agent_leak`, `agent_no_tool`, `agent_loop` (chưa có trong harness).
-- **Scenario:** `chat-agent-fallback` (LLM giả lập, tất định), `chat-live` (LM Studio thật, một câu).
-  **Giới hạn:** `chat-live` là một mẫu của mô hình không tất định; tỉ lệ đúng thuộc eval `apps/api/eval/chat-agent`.
-
-### F-ROLE-01 Vai trò và phân quyền
-
-- **Mục đích:** mỗi request được phép hay không tùy role của người dùng; quyền là danh sách capability, một nguồn duy nhất
-  `packages/core/src/access/roles.js`. API kiểm tra bằng `requireCapability` (`apps/api/src/server.js`), đọc role từ DB ở mỗi request
-  (`apps/api/src/auth/postgres-repository.js`), nên đổi role có hiệu lực ngay. Web chỉ ẩn/hiện bằng `hasCapability` (không phải kiểm soát).
-- **Vai trò:** retail, trader, analyst, admin (kế hoạch gộp còn trader → `investor` và admin; xem nhật ký 2026-12-09).
+- **Vai trò:** `ROLES` (gán được, đăng ký tạo ra) = `investor` ("Nhà đầu tư"), `admin`. Giai đoạn mở rộng: retail, trader, analyst còn
+  được nhận biết (`ROLE_CAPABILITIES`, nhãn) cho các dòng chưa chuyển; admin chỉ gán được giá trị trong `ROLES`
+  (`apps/api/src/admin/users-repository.js`). DB: migration 039 chấp nhận cả 5 giá trị; 040 (thu hẹp) chỉ còn investor, admin.
+  Tài khoản seed: `investor@`, `investor2@`, `admin@stocksense.vn`, mật khẩu từ `SEED_DEMO_PASSWORD`.
 - **Màn hình và API theo vai trò:**
 
 | Màn hình (web) | Đường dẫn | API chính | Capability | Cách tới |

@@ -84,7 +84,7 @@ code=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' "$BASE/me" || true)
 grep -q 'auth source: postgres' "$CI_PG_DIR/api.log" || fail "API không dùng PostgreSQL"
 
 # Demo account from db/seed-demo.js; it exists only in this throwaway database.
-code=$(node -e 'process.stdout.write(JSON.stringify({ email: "retail@stocksense.vn", password: process.env.SEED_DEMO_PASSWORD }))' |
+code=$(node -e 'process.stdout.write(JSON.stringify({ email: "investor@stocksense.vn", password: process.env.SEED_DEMO_PASSWORD }))' |
   curl -s -o /dev/null --max-time 10 -c "$CI_PG_DIR/cookies" -w '%{http_code}' -H 'content-type: application/json' --data @- "$BASE/auth/login" || true)
 [ "$code" = 200 ] || fail "đăng nhập tài khoản seed trả $code"
 code=$(curl -s -o "$CI_PG_DIR/symbols.json" --max-time 10 -b "$CI_PG_DIR/cookies" -w '%{http_code}' "$BASE/symbols?q=FPT" || true)

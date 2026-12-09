@@ -1,15 +1,19 @@
+// Roles an admin can assign and registration creates (owner decision 2026-12-09: investor and admin only).
 export const ROLES = Object.freeze({
-  RETAIL: 'retail',
-  TRADER: 'trader',
-  ANALYST: 'analyst',
+  INVESTOR: 'investor',
   ADMIN: 'admin',
 });
 
+// Values still stored on some rows until deploy/roles-to-investor.sh runs; recognized, never assigned.
+// The contract release removes them together with migration 040.
+const LEGACY_ROLES = Object.freeze({ RETAIL: 'retail', TRADER: 'trader', ANALYST: 'analyst' });
+
 export const ROLE_LABELS = Object.freeze({
-  [ROLES.RETAIL]: 'Nhà đầu tư cá nhân',
-  [ROLES.TRADER]: 'Nhà giao dịch',
-  [ROLES.ANALYST]: 'Chuyên viên phân tích',
+  [ROLES.INVESTOR]: 'Nhà đầu tư',
   [ROLES.ADMIN]: 'Quản trị viên',
+  [LEGACY_ROLES.RETAIL]: 'Nhà đầu tư',
+  [LEGACY_ROLES.TRADER]: 'Nhà đầu tư',
+  [LEGACY_ROLES.ANALYST]: 'Chuyên viên phân tích',
 });
 
 const commonUserCapabilities = [
@@ -18,7 +22,7 @@ const commonUserCapabilities = [
   'account.manage.self',
 ];
 
-// One investor feature set (owner decision 2026-12-09): retail and trader get the same capabilities.
+// One investor feature set (owner decision 2026-12-09).
 const investorCapabilities = [
   ...commonUserCapabilities,
   'symbols.read', 'forecast.read', 'news.read', 'history.read', 'history.csv.export',
@@ -32,9 +36,10 @@ const investorCapabilities = [
 ];
 
 export const ROLE_CAPABILITIES = Object.freeze({
-  [ROLES.RETAIL]: investorCapabilities,
-  [ROLES.TRADER]: investorCapabilities,
-  [ROLES.ANALYST]: [...investorCapabilities, 'admin.chat-log.read.redacted'],
+  [ROLES.INVESTOR]: investorCapabilities,
+  [LEGACY_ROLES.RETAIL]: investorCapabilities,
+  [LEGACY_ROLES.TRADER]: investorCapabilities,
+  [LEGACY_ROLES.ANALYST]: [...investorCapabilities, 'admin.chat-log.read.redacted'],
   [ROLES.ADMIN]: [
     'market.read', 'alerts.inbox.read.self', 'admin.users.manage', 'admin.jobs.read',
     'admin.jobs.enqueue', 'admin.audit.read',

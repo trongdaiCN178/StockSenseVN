@@ -1,4 +1,4 @@
-// Scenario chat-rules (profile rules: no model). A trader asks the chat over HTTP; the answer is checked against the
+// Scenario chat-rules (profile rules: no model). An investor asks the chat over HTTP; the answer is checked against the
 // fixture (mocks/market.js through db/seed-demo.js) and the throwaway database. Criteria: docs/verification/README.md.
 import { randomUUID } from 'node:crypto';
 import { marketMock } from '../../../mocks/market.js';
@@ -19,8 +19,8 @@ save('fixture.json', { source: 'mocks/market.js qua db/seed-demo.js', fixture_cl
 const anon = await http('/chat/sessions', { body: {} });
 check('AC-CHAT-01', 'chưa đăng nhập thì không mở được chat (401)', anon.status === 401, { expected: 401, actual: anon.status });
 
-const trader = await login('trader');
-check('AC-CHAT-02', 'đăng nhập tài khoản seed trader (200)', trader.status === 200, { expected: 200, actual: trader.status });
+const trader = await login('investor');
+check('AC-CHAT-02', 'đăng nhập tài khoản seed investor (200)', trader.status === 200, { expected: 200, actual: trader.status });
 const session = await http('/chat/sessions', { body: {}, cookie: trader.cookie });
 const sessionId = session.body?.data?.session?.id;
 check('AC-CHAT-03', 'tạo phiên chat', [200, 201].includes(session.status) && Boolean(sessionId), { expected: '200/201 + id', actual: session.status });

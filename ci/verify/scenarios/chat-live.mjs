@@ -9,7 +9,7 @@ import { check, db, finish, http, login, save } from '../lib.mjs';
 const vnd = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 const close = vnd.format(marketMock.symbols.items.find((item) => item.symbol === 'FPT').closePrice);
 
-const trader = await login('trader');
+const trader = await login('investor');
 const sessionId = (await http('/chat/sessions', { body: {}, cookie: trader.cookie })).body?.data?.session?.id;
 check('AC-LIVE-00', 'đăng nhập và tạo phiên chat', trader.status === 200 && Boolean(sessionId), { expected: '200 + id', actual: trader.status });
 

@@ -13,7 +13,7 @@ export function AdminUsersPage() {
   const [appliedAuditFilters, setAppliedAuditFilters] = useState({ from: '', to: '', actor: '', target: '' });
   const [auditLoadingMore, setAuditLoadingMore] = useState(false);
   const [query, setQuery] = useState('');
-  const [form, setForm] = useState({ email: '', role: ROLES.RETAIL });
+  const [form, setForm] = useState({ email: '', role: ROLES.INVESTOR });
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
