@@ -73,6 +73,8 @@ Evidence cũ không chứng minh code mới: so `git.sha` và `git.dirty_sha256`
 
 - **Pha 2 (2026-12-09):** retail và trader dùng chung một danh sách quyền (`investorCapabilities`): import, khối lượng, hồ sơ đầu tư,
   Journal thủ công/thống kê/PDF, lưu bộ lọc, Nhịp phiên chi tiết. Không thêm quota: PDF Journal 55 ms trên harness, giới hạn chung 300 request/phút/người.
+- **Chuyển dữ liệu:** `deploy/roles-to-investor.sh --dry-run|--apply` (một transaction): retail + trader → investor, một dòng audit
+  `user.role_migrated` mỗi tài khoản, giữ phiên; chặn nếu chưa có 039, còn analyst, hoặc giá trị lạ; `undo.sql` trả role cũ (trước 040).
 - **Đã xoá (2026-12-09):** tự nâng/hạ cấp retail ↔ trader và yêu cầu quyền Analyst (API, trang Admin, openapi). Đổi role chỉ còn qua
   Admin (`PATCH /admin/users/:id`). Bảng `role_requests` (trống) chờ migration Pha 3; 3 bản ghi `trader_terms` cũ vẫn hiện trong lịch sử đồng ý.
 - **Scenario:** `roles` (profile `ui`): API + trình duyệt với tài khoản seed retail, trader, admin.
