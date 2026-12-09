@@ -140,18 +140,25 @@ Cột "Lần chạy" là run_id trong `.verify-runs/` (máy local, git-ignored);
 | AC-EV-01 | Evidence không chứa cookie phiên | quét file evidence | result.json | PASS | mọi scenario |
 | AC-EV-02 | Evidence không chứa `LMSTUDIO_API_KEY` | quét file evidence (`ci/verify.sh`) | result.json | PASS | 20261208T094700Z-chat-live-3ada |
 | AC-CHAT-08 | 404/409/429 (phiên người khác, trùng id, hết hạn mức) | HTTP | — | NOT_RUN trong harness; có ở acceptance staging | — |
-| AC-ROLE-00 | Đăng nhập seed retail, trader, admin = 200 | HTTP | result.json | — | — |
-| AC-ROLE-01 | `roles.js` chỉ còn retail, trader, admin | import roles.js | result.json | — | — |
+| AC-ROLE-00 | Đăng nhập tài khoản seed (nhà đầu tư, nhà đầu tư thứ hai, admin) = 200 | HTTP | result.json | — | — |
+| AC-ROLE-01 | Mở rộng: `ROLES` gán được chỉ còn investor, admin; retail/trader/analyst vẫn được nhận biết. Thu hẹp: `roles.js` chỉ còn investor, admin | import roles.js | result.json | — | — |
 | AC-ROLE-02 | Không role nào còn quyền chết hoặc quyền của luồng đã xoá | import roles.js | result.json | — | — |
-| AC-ROLE-03 | Sau seed không còn tài khoản analyst | SQL | result.json | — | — |
+| AC-ROLE-03 | Sau seed không còn tài khoản analyst (từ giai đoạn mở rộng) | SQL | result.json | — | — |
 | AC-ROLE-04 | `/me/upgrade/trader`, `/me/downgrade/retail`, `/me/role-requests`, `/admin/role-requests*` = 404 | HTTP | result.json | — | — |
-| AC-ROLE-05 | `GET /admin/chat-log`: admin 200, trader/retail 403, chưa đăng nhập 401 | HTTP | result.json | — | — |
-| AC-ROLE-06 | Admin tạo hoặc đổi user sang `analyst` = 422 | HTTP | result.json | — | — |
-| AC-ROLE-07 | Pha 1 không đổi quyền hiện có: trader thống kê Journal 200, retail 403; `/me/consents` 200 | HTTP | result.json | — | — |
+| AC-ROLE-05 | `GET /admin/chat-log`: admin 200, nhà đầu tư 403, chưa đăng nhập 401 | HTTP | result.json | — | — |
+| AC-ROLE-08 | Nhà đầu tư dùng được import, khối lượng, hồ sơ đầu tư, Journal (thủ công, thống kê, PDF), lưu bộ lọc | HTTP | roles-features.json | — | — |
+| AC-ROLE-09 | Admin PATCH: không sửa chính mình (409); luôn còn một admin (`LAST_ADMIN`, kiểm ở repository vì API không chạm tới được) | HTTP + repository | result.json | — | — |
+| AC-ROLE-10 | Nhà đầu tư không tự nâng thành admin (hồ sơ kèm `role`, PATCH chính mình, tạo user) | HTTP | result.json | — | — |
+| AC-ROLE-11 | Đăng ký mới nhận role mặc định, bỏ qua `role` trong payload | HTTP + SQL | result.json | — | — |
+| AC-ROLE-12 | Admin không gán được role ngoài `ROLES` (422) | HTTP | result.json | — | — |
+| AC-ROLE-13 | Mở rộng: tài khoản còn giữ retail/trader/analyst đăng nhập và dùng được như trước | HTTP + SQL | result.json | — | — |
+| AC-ROLE-14 | Thu hẹp: CHECK của DB từ chối retail, trader, analyst | SQL | result.json | — | — |
 | AC-ROLE-UI-01 | Menu nhà đầu tư không còn "Đánh giá mô hình" (chữ, `data-tip`, `title`) | trình duyệt | roles-ui.txt | — | — |
-| AC-ROLE-UI-02 | `/settings/account` không còn nâng/hạ cấp, yêu cầu Analyst; "Đồng ý đã lưu" vẫn hiện | trình duyệt | roles-account.png, roles-ui.txt | — | — |
+| AC-ROLE-UI-02 | `/settings/account` không còn nâng/hạ cấp, yêu cầu Analyst; "Đồng ý đã lưu" vẫn hiện | trình duyệt | roles-account.png | — | — |
 | AC-ROLE-UI-03 | Admin còn "Nhật ký Chat", không còn tab "Yêu cầu nâng quyền" | trình duyệt | roles-admin.png | — | — |
 | AC-ROLE-UI-04 | Không có lỗi JavaScript chưa bắt | trình duyệt | result.json | — | — |
+| AC-ROLE-UI-05 | Nhà đầu tư thấy Journal thủ công + xuất PDF, bộ lọc đã lưu, khối lượng | trình duyệt | roles-journal.png, roles-screener.png, roles-plans.png | — | — |
+| AC-ROLE-UI-06 | Nhà đầu tư thấy Nhịp phiên chi tiết | trình duyệt, cần bảng giá trực tuyến | diễn tập release | NOT_RUN trong harness | — |
 
 Tiêu chí đã sửa: AC-UI-02 ban đầu đòi chuyển sang `/overview` sau đăng nhập; app giữ người dùng ở trang được bảo vệ họ đã mở
 (hành vi đúng, `App.jsx`), nên tiêu chí thành "ở lại `/chat`". Lần FAIL đó: `20261208T094212Z-chat-ui-ee7f`.

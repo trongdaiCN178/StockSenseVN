@@ -94,14 +94,16 @@ do_up() {   # profile; caller holds the lock
   # Demo password: random per environment, kept in the run dir (removed by down), passed only to seed and scenarios.
   (umask 077; printf 'Vf-%s' "$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')" > "$CI_PG_DIR/seed-password")
   clean_env DATABASE_URL="$DATABASE_URL" SEED_DEMO_PASSWORD="$(cat "$CI_PG_DIR/seed-password")" node db/seed-demo.js > "$CI_PG_DIR/seed.log" 2>&1 || { tail -n 20 "$CI_PG_DIR/seed.log" >&2; blocked 'seed lỗi'; }
-  local api_env=(API_HOST=127.0.0.1 API_PORT=$API_PORT DATABASE_URL="$DATABASE_URL" PRICE_CATCHUP=off LIVE_BOARD_INTERVAL_MS=0 DNSE_CHART_ENABLED=false)
-  local secret_env=()
+  local api_env=(API_HOST=127.0.0.1 API_PORT=$API_PORT DATABASE_URL="$DATABASE_URL" PRICE_CATCHUP=off LIVE_BOARD_INTERVAL_MS=0 DNSE_CHART_ENABLED=false
+    PUBLIC_APP_URL="http://127.0.0.1:$WEB_PORT" REPORT_FONT_PATH="$PWD/apps/api/assets/fonts/NotoSans-Regular.ttf")
+  # Registration needs PUBLIC_APP_URL and a rate-limit secret (random per environment; no email provider, nothing is sent).
+  local secret_env=(AUTH_RATE_LIMIT_SECRET="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')")
   if [ "$profile" = live ]; then
     lmstudio_up || blocked "LM Studio $(lmstudio_url) không trả lời với LMSTUDIO_API_KEY trong .env" 'bash ci/verify.sh doctor'
     local model; model=$(env_value LMSTUDIO_MODEL)
     # Production budgets (defaults); the key is kept out of api-env.txt.
     api_env+=(CHAT_AGENT=staging LMSTUDIO_URL="$(lmstudio_url)" LMSTUDIO_MODEL="${model:-qwen/qwen3.5-9b}")
-    secret_env=(LMSTUDIO_API_KEY="$(env_value LMSTUDIO_API_KEY)")
+    secret_env+=(LMSTUDIO_API_KEY="$(env_value LMSTUDIO_API_KEY)")
   fi
   if [ "$profile" = agent ]; then
     "${CLEAN_ENV[@]}" node ci/verify/fake-llm.mjs "$LLM_PORT" > "$CI_PG_DIR/fake-llm.log" 2>&1 9>&- &
@@ -111,7 +113,7 @@ do_up() {   # profile; caller holds the lock
     # Short budgets so the hang case ends quickly; the scenario checks the API keeps to them.
     api_env+=(CHAT_AGENT=staging LMSTUDIO_URL=http://127.0.0.1:$LLM_PORT LMSTUDIO_MODEL=fake-llm CHAT_AGENT_BUDGET_MS=4000 CHAT_LLM_BUDGET_MS=3000)
   fi
-  printf '%s\n' "${api_env[@]}" ${secret_env[@]:+LMSTUDIO_API_KEY=<redacted>} > "$CI_PG_DIR/api-env.txt"
+  printf '%s\n' "${api_env[@]}" "${secret_env[@]%%=*}" | sed '/^[A-Z_]*$/s/$/=<redacted>/' > "$CI_PG_DIR/api-env.txt"
   log "--- API 127.0.0.1:$API_PORT (profile $profile)"
   "${CLEAN_ENV[@]}" "${api_env[@]}" "${secret_env[@]}" node apps/api/src/server.js > "$CI_PG_DIR/api.log" 2>&1 9>&- &
   local api_pid=$!
