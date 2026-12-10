@@ -49,7 +49,8 @@ export function NotificationSettingsPage() {
     <header className="pagehead"><div><h1>Kênh thông báo</h1><p>Lựa chọn kênh bạn muốn dùng. Mỗi tài khoản chỉ quản lý cài đặt của chính mình.</p></div></header>
     {error && <div className="note bad" role="alert">{error}</div>}{notice && <div className="note info" role="status">{notice}</div>}
     <section className="card"><div className="card-h"><div><h2>Lựa chọn nhận tin</h2><p className="small muted">Cài đặt kênh chưa đồng nghĩa với việc thông báo đã được gửi.</p></div></div>
-      <form className="notification-preferences" onSubmit={save}>
+      {/* div, not form: the email code form below must not be nested in another form */}
+      <div className="notification-preferences">
         <label className="notification-option"><input type="checkbox" checked={preferences.in_app_enabled} onChange={(e) => setPreferences({ ...preferences, in_app_enabled: e.target.checked })} /><span><b>Ưu tiên thông báo trong ứng dụng</b><small>Cảnh báo giá và lịch sử hiện được lưu trong hộp thư; tùy chọn này chưa thay đổi chính sách lưu lịch sử.</small></span><span className="chip up">Khả dụng</span></label>
         <div className="notification-channel-card"><label className="notification-option"><input type="checkbox" disabled={!channels?.channels?.email?.verified} checked={preferences.email_enabled} onChange={(e) => setPreferences({ ...preferences, email_enabled: e.target.checked })} /><span><b>Email · {channels?.channels?.email?.destination ?? 'địa chỉ tài khoản'}</b><small>{delivery?.email?.provider_configured ? 'SMTP đã cấu hình.' : 'SMTP chưa cấu hình; xác minh sẽ báo lỗi đến khi SMTP sẵn sàng.'}</small></span><span className={`chip ${channels?.channels?.email?.verified ? 'up' : 'neutral'}`}>{channels?.channels?.email?.verified ? 'Đã xác minh' : 'Chưa xác minh'}</span></label>
           {!channels?.channels?.email?.verified && <button className="btn sm" type="button" disabled={busy} onClick={() => channelAction(async () => { await api.notifications.linkEmail(); setEmailCodeSent(true); }, 'Đã gửi mã xác minh đến email tài khoản.')}>Gửi mã xác minh</button>}
@@ -63,8 +64,8 @@ export function NotificationSettingsPage() {
           {telegramLink && !channels?.channels?.telegram?.verified && <button className="btn sm" type="button" disabled={busy} onClick={() => channelAction(refreshChannels, 'Đã cập nhật trạng thái Telegram.')}>Kiểm tra trạng thái liên kết</button>}
         </div>
         <div className="note warn">Chỉ bật kênh sau khi xác minh. Gửi thử kiểm tra kết nối. Cảnh báo tự động chỉ được gửi khi notifier worker được lập lịch; dự báo AI chưa khả dụng.</div>
-        <button className="btn pri" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu lựa chọn'}</button>
-      </form>
+        <button className="btn pri" type="button" disabled={busy} onClick={save}>{busy ? 'Đang lưu…' : 'Lưu lựa chọn'}</button>
+      </div>
     </section>
   </section>;
 }
