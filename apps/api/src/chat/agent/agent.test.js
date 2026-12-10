@@ -125,3 +125,24 @@ describe('agent-v1.1: a required tool call that the model skips', () => {
     expect(client.calls[1].messages.find((m) => m.tool_calls).content).toBe('');
   });
 });
+
+describe('agent tools offered and the Trade Plan prompt (spec 2026-12-10)', () => {
+  it('sends the tools it is given', async () => {
+    const client = fakeClient(text('ok'));
+    await createAgent({ client }).run({ messages: start, runTool: async () => ({}), tools: [{ type: 'function', function: { name: 'calculate_plan' } }] });
+    expect(client.calls[0].tools.map((tool) => tool.function.name)).toEqual(['calculate_plan']);
+  });
+  it('adds the Trade Plan rules only when the plan tool is offered', () => {
+    const today = { date: '2026-12-10', status: 'scheduled_session', open: true };
+    expect(buildSystem({ today, symbols: ['FPT'], planTool: true })).toContain('calculate_plan');
+    expect(buildSystem({ today, symbols: ['FPT'] })).not.toContain('calculate_plan');
+  });
+});
+
+describe('call tokens for a model that reasons first (Ollama ignores reasoning_effort none, eval m05)', () => {
+  it('gives a forced tool turn the tokens it is told', async () => {
+    const client = fakeClient(text('ok'));
+    await createAgent({ client, callTokens: 600 }).run({ messages: start, runTool: async () => ({}), mustCall: true });
+    expect(client.calls[0].maxTokens).toBe(600);
+  });
+});

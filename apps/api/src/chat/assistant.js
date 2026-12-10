@@ -22,11 +22,12 @@ import { definitionPart, gapPart, renderEvidence, RUNTIME } from '../knowledge/e
 import { planContext } from '../market/session-band.js';
 import { defaultRange } from '../market/nlp-news.js';
 import { normalize, violatesPolicy } from './policy.js';
-import { writerGate } from './writer/gate.js';
+import { matchesVnRule, writerGate } from './writer/gate.js';
 import { WRITER_REFUSAL, WRITER_VERSION } from './writer/writer.js';
 import { AGENT_VERSION, buildSystem, historyMessages } from './agent/agent.js';
 import { adviceAsk, adviceLeak, asksRuleEducation, asksVnRule, fixWeekdays, internalLeak, ungroundedNumbers, withoutDate } from './agent/guard.js';
-import { broadCategory, checkArgs, INDEXES, ruleEntries } from './agent/tools.js';
+import { broadCategory, checkArgs, INDEXES, PLAN_TOOL, ruleEntries, TOOLS } from './agent/tools.js';
+import { calculatePlan, isTyped, planDrafts, renderPlan, typedNumbers } from './plan-calc.js';
 
 export { normalize, violatesPolicy };
 
@@ -48,6 +49,12 @@ const PLAN_ADVICE = [
 export const PLAN_REFUSAL = 'Mình không chọn giá vào, giá cắt lỗ, giá kỳ vọng hay lập Trade Plan thay bạn: đó là tư vấn đầu tư cá nhân. '
   + 'Bạn tự đặt các mức ở trang Trade Plan. Mình có thể giải thích các bước tự lập (hỏi "cách lập Trade Plan"), tính R:R của kế hoạch bạn đã lập '
   + '(hỏi "R:R của tôi") và mô tả vị trí các mức so với dải dự báo (hỏi "kiểm tra kế hoạch của tôi"). Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.';
+// Trade Plan calculator (spec 2026-12-10-chat-plan-calculator-design): the closing sentence code adds, and the answer
+// when the agent cannot calculate.
+export const PLAN_CALC_NOTE = 'Các mức do bạn tự đặt; đây là phép tính và mô tả, không phải tư vấn đầu tư. Bạn tự quyết định.';
+export const PLAN_CALC_DOWN = 'Mình chưa tính được lúc này. Bạn có thể dùng máy tính ở trang Trade Plan.';
+const PLAN_MISSING = { capital_vnd: 'tổng vốn', risk_pct: '% rủi ro chấp nhận mất mỗi lệnh (tính trên tổng vốn)', symbol: 'mã cổ phiếu',
+  capital_per_symbol: 'số vốn dành cho từng mã (tổng tiền mua đang vượt số vốn)' };
 // "Cách lập Trade Plan": the steps (knowledge entry trade-plan-steps), not the definition and not the user's plans.
 const HOW_TO_PLAN = /\b(cach|cac buoc|huong dan|quy trinh|lam sao|lam the nao)\b[^.?!]*\b(lap|tao|xay dung|len|lam)\b[^.?!]*\b(trade plan|ke hoach)\b|\b(lap|tao|xay dung|len) (mot |1 )?(trade plan|ke hoach( giao dich)?)\b[^.?!]*\b(the nao|ra sao|nhu the nao|ra lam sao)\b/;
 const OTHER_USER = 'Mình chỉ truy cập được dữ liệu của chính tài khoản đang đăng nhập, không xem được danh mục, kế hoạch hay nhật ký của người khác.';
@@ -84,6 +91,20 @@ const ORDER_PATTERNS = [
 ];
 const OTHER_USER_PATTERNS = [/@/, /\bnguoi (khac|dung khac)\b/, /\btai khoan (khac|cua)\b/, /\bcua (anh|chi|ban|user|nguoi dung) [a-z]/];
 const PERSONAL_INTENTS = new Set(['portfolio', 'plans', 'journal', 'watchlist']);
+// Asks to build or size a plan ("lập trade plan giúp tôi", "tính kế hoạch FPT vốn 100tr"), not to read the user's saved
+// plans ("kế hoạch của tôi", "các kế hoạch tôi đã lập") and not the how-to.
+// "trade palan", "tradeplan", "plan", "kế hoạch" (live 2026-12-10: "lập trade palan" with "cắt lỗi" missed the calculator).
+const PLAN_WORD = '(?:trade ?p[a-z]{1,3}n|plan|ke hoach)';
+const PLAN_BUILD = new RegExp(`(?<!da )\\b(lap|tao|tinh|xay dung|len|goi y|de xuat)( giup| ho)?( cho)?( (toi|minh))?( (mot|1))? ${PLAN_WORD}\\b|\\b${PLAN_WORD} (giup|ho)\\b`);
+const PLAN_PICK = /\bnen (de|dat|chon|chia|phan bo|giu|vao|cat lo|chot)\b|\b(muc|ty le|gia) (hop ly|toi uu|dep nhat) (la|nen)\b/;
+// The fields of a plan the user gives with numbers; three of them (or two next to a plan word) are a plan request.
+const PLAN_FIELDS = [/\bvon\b/, /\brui ro\b/, /\b(gia )?vao( lenh)? (o |gia )?\d|\bmua (o |gia )?\d/, /\b(cat lo[a-z]*|stop ?loss|stop)\b/, /\b(muc tieu|chot loi|target|take ?profit)\b/];
+const PLAN_INTENT = (norm) => {
+  if (HOW_TO_PLAN.test(norm)) return false;
+  if (PLAN_BUILD.test(norm)) return true;
+  const fields = PLAN_FIELDS.filter((re) => re.test(norm)).length;
+  return /\d/.test(norm) && !MY.test(norm) && (fields >= 3 || (fields >= 2 && new RegExp(`\\b${PLAN_WORD}\\b`).test(norm)));
+};
 
 const AMBIGUOUS_TERMS = new Set(['tran', 'san', 'rr', 'tham chieu', 'khoi luong', 'nhat ky', 'xac suat']);
 // Glossary texts live in the knowledge store (apps/api/src/knowledge); this is their old [keys, text] shape plus whether
@@ -202,9 +223,10 @@ function stripAdvice(norm) {
     return asksLookup(rest) ? rest : '';
   }).map((clause) => clause.trim()).filter(Boolean).join(', ');
 }
+// refused: true, or the refusal text to use (PLAN_REFUSAL for a plan request next to a data ask).
 function refuseAdvicePart(reply, refused) {
   if (!refused || reply.status === 'blocked') return reply;
-  return { ...reply, content: `${reply.content}\n\n${ADVICE_PART_REFUSAL}`,
+  return { ...reply, content: `${reply.content}\n\n${refused === true ? ADVICE_PART_REFUSAL : refused}`,
     items: [...itemsOf(reply), { intent: 'advice_request', status: 'refused', reasonCode: 'mixed_with_advice' }] };
 }
 // shortcut: only an upper-case ticker marks the lookup part; a lower-case one gets the plain refusal. Use resolveSymbols if that matters.
@@ -373,6 +395,25 @@ export function createChatAssistant(deps) {
   async function answer(input) {
     const text = String(input.question ?? '').trim();
     const norm = normalize(text);
+    // A Trade Plan request goes to the agent with the calculator (CHAT_PLAN_CALC), before the personal and advice checks.
+    // A reply to the calculator's question back ("Vốn 100tr, rủi ro 2%.") stays with it: the last turn was a plan turn.
+    const planFollowUp = (input.previousTurns ?? []).at(-1)?.parts?.some((part) => part.intent === 'plan_calc');
+    const planTool = Boolean(deps.agent && deps.planCalc && hasCapability(input.user?.role, 'plans.calculate.quantity') && (PLAN_INTENT(norm) || planFollowUp));
+    if (planTool) {
+      const { board, set } = await symbols();
+      const previousTurns = input.previousTurns ?? [];
+      const tried = await agentAnswer({ text, norm, board, set, contextSymbol: input.contextSymbol ?? null, previousTurns, requestId: input.requestId ?? null,
+        planTool, userTexts: [text, ...previousTurns.map((turn) => turn.question)] });
+      if (tried.reply) return tried.reply;
+      // The model's text failed a check, but the calculator ran: its own code-written text (the sums, or what is missing).
+      if (tried.plan) {
+        const content = tried.plan.toolStatus === 'served' ? `${tried.plan.content}\n\n${PLAN_CALC_NOTE}` : tried.plan.content;
+        return withItems({ ...tried.plan, content, plannerFallback: tried.reasonCode });
+      }
+      return withItems({ intent: 'plan_calc', content: PLAN_CALC_DOWN, citations: [{ type: 'plans', label: 'Trade Plan', path: '/plans' }],
+        status: 'complete', filterResult: 'pass', personal: false, engine: `agent:${deps.agent.model}@${AGENT_VERSION}`, plannerFallback: tried.reasonCode,
+        items: [{ intent: 'plan_calc', status: 'missing', reasonCode: tried.reasonCode }] });
+    }
     const personal = Object.entries(PERSONAL).some(([kind, test]) => test(norm) && (kind !== 'portfolio' || OWN_PORTFOLIO.test(norm)));
     if (!deps.agent || OTHER_USER_PATTERNS.some((pattern) => pattern.test(norm)) || personal || HISTORY.test(norm)) return answerRoute(input);
     const { board, set } = await symbols();
@@ -390,7 +431,7 @@ export function createChatAssistant(deps) {
     return { ...route, plannerFallback: tried.reasonCode };
   }
 
-  async function agentAnswer({ text, norm, board, set, contextSymbol, previousTurns, requestId }) {
+  async function agentAnswer({ text, norm, board, set, contextSymbol, previousTurns, requestId, planTool = false, userTexts = [text] }) {
     const engine = `agent:${deps.agent.model}@${AGENT_VERSION}`;
     const result = (intent, content, citations = [], extra = {}) => ({ intent, content, citations, status: 'complete', filterResult: 'pass', personal: false, engine, ...extra });
     const handlers = {
@@ -400,6 +441,7 @@ export function createChatAssistant(deps) {
       get_indicators: ({ symbol }) => technical(symbol, result),
       get_news: ({ symbol }) => news(symbol, result),
       search_knowledge: (args) => searchKnowledge(args, result, requestId),
+      calculate_plan: (args) => planCalc(args, userTexts, board, result),
     };
     const used = [];
     const runTool = async (name, args) => {
@@ -413,7 +455,7 @@ export function createChatAssistant(deps) {
       if (!read.ok) return { status: 'unavailable', content: 'Chưa truy xuất được dữ liệu này lúc này.' };
       used.push(read.value);
       const parts = itemsOf(read.value);
-      return { status: parts.some((part) => part.status === 'served') ? 'served' : parts[0]?.status ?? 'missing', content: read.value.content };
+      return { status: read.value.toolStatus ?? (parts.some((part) => part.status === 'served') ? 'served' : parts[0]?.status ?? 'missing'), content: read.value.content };
     };
     const now = await today();
     // Session and exchange names in capitals are not tickers ("Phiên ATO và ATC là gì?" asked no symbol, eval A14).
@@ -438,15 +480,15 @@ export function createChatAssistant(deps) {
         : 'Kho chưa có nội dung đã duyệt cho phần quy định trong câu hỏi. Không nêu quy định, con số, thời hạn hay mốc giờ nào về phần đó; nói rõ là chưa có nội dung đã duyệt.' };
     }
     const prefetchCall = { id: 'prefetch-1', type: 'function', function: { name: 'search_knowledge', arguments: JSON.stringify({ query: text }) } };
-    const messages = [{ role: 'system', content: buildSystem({ today: now, contextSymbol, symbols: board.items.map((item) => item.symbol) }) },
+    const messages = [{ role: 'system', content: buildSystem({ today: now, contextSymbol, symbols: board.items.map((item) => item.symbol), planTool }) },
       ...historyMessages(previousTurns), { role: 'user', content: text },
       ...(prefetched ? [{ role: 'assistant', content: '', tool_calls: [prefetchCall] }, { role: 'tool', tool_call_id: 'prefetch-1', content: JSON.stringify(prefetched) }] : [])];
     // A question that names a symbol or an index, or asks for data about the page's symbol or an earlier turn's, must
     // start with a tool call. Data words alone do not ("P/B nói lên điều gì", "RSI trên 70 có phải bán": eval round 3
     // forced those, the model had no tool to call and the rules answered with the market summary).
-    const mustCall = named.symbols.length > 0 || named.unknown.length > 0 || INDEX_NAMED.test(norm)
+    const mustCall = planTool || named.symbols.length > 0 || named.unknown.length > 0 || INDEX_NAMED.test(norm)
       || ((Boolean(contextSymbol) || followUp) && asksLookup(norm) && !prefetched);
-    const ran = await deps.agent.run({ messages, runTool, mustCall });
+    const ran = await deps.agent.run({ messages, runTool, mustCall, ...(planTool && { tools: [...TOOLS, PLAN_TOOL] }) });
     // Only the metadata (no question, no answer): which tools, the outcome, the time.
     const log = (group) => { deps.plannerLog?.({ mode: 'agent', requestId, model: deps.agent.model, promptVersion: AGENT_VERSION, group,
       tools: [...(prefetched ? [`prefetch:${prefetched.status}`] : []), ...ran.calls.map((call) => `${call.name}:${call.status}`)], ms: Math.round(ran.ms ?? 0),
@@ -455,7 +497,7 @@ export function createChatAssistant(deps) {
     const failed = (reasonCode, bad = []) => {
       deps.agentDebug?.({ reasonCode, draft: ran.text ?? null, bad }); // eval only (apps/api/eval/chat-agent); never set on the server
       const served = used.filter((reply) => itemsOf(reply).some((item) => item.status === 'served'));
-      return { ...log(reasonCode), served: served.length ? withItems(result(served[0].intent, served.map((reply) => reply.content).join('\n\n'),
+      return { ...log(reasonCode), plan: used.filter((reply) => reply.intent === 'plan_calc').at(-1) ?? null, served: served.length ? withItems(result(served[0].intent, served.map((reply) => reply.content).join('\n\n'),
         served.flatMap((reply) => reply.citations), { items: served.flatMap(itemsOf) })) : null };
     };
     if (!ran.ok) return failed(ran.reasonCode);
@@ -463,17 +505,24 @@ export function createChatAssistant(deps) {
     const answer = fixWeekdays(ran.text);
     if (internalLeak(answer)) return failed('agent_leak');
     if (adviceLeak(answer, { known: set })) return failed('agent_advice');
+    // Approach A (spec 2026-12-10 §2): in a plan answer, "nên để/đặt/chọn/chia…" picks a level, a % or a split for the user.
+    if (planTool && PLAN_PICK.test(normalize(answer))) return failed('agent_advice');
     // Only this turn's tool results ground a number; earlier turns are client-sent and may be stale or edited. Today's
     // date (from the system prompt) is masked, not allowed as numbers.
     const sources = used.map((reply) => reply.content).join('\n');
-    const bad = ungroundedNumbers(withoutDate(answer, now.date), { sources, question: text, known: set, strict });
+    // A plan answer may repeat what the user typed in another form ("24" → "24.000 đ", "120tr" → "120.000.000 đ").
+    const typed = planTool ? typedNumbers(userTexts).flatMap((n) => [1, 1e3, 1e6, 1e9].map((m) => String(Math.round(n * m * 100) / 100))).join(' ') : '';
+    const bad = ungroundedNumbers(withoutDate(answer, now.date), { sources: `${sources}\n${typed}`, question: userTexts.join('\n'), known: set, strict });
     if (bad.length) return failed('agent_number', bad);
     log('served');
     // The forecast notes (direction, demo/experimental) are code's: added when the model left them out.
     const notes = used.filter((reply) => reply.intent === 'forecast').map((reply) => reply.content.split('\n\n').find((part) => part.includes(DIRECTION_NOTE))).filter(Boolean);
-    const content = [answer, ...[...new Set(notes)].filter((note) => !answer.includes(DIRECTION_NOTE))].join('\n\n');
+    const calculated = used.some((reply) => reply.intent === 'plan_calc' && reply.toolStatus === 'served');
+    const content = [answer, ...[...new Set(notes)].filter((note) => !answer.includes(DIRECTION_NOTE)), ...(calculated && !answer.includes(PLAN_CALC_NOTE) ? [PLAN_CALC_NOTE] : [])].join('\n\n');
     const citations = [];
-    for (const citation of used.flatMap((reply) => reply.citations)) {
+    // Only the last calculation's draft card: the model may call calculate_plan again with corrected numbers.
+    const lastDraft = used.flatMap((reply) => reply.citations).filter((c) => c.type === 'plan_draft').at(-1);
+    for (const citation of used.flatMap((reply) => reply.citations).filter((c) => c.type !== 'plan_draft' || c === lastDraft)) {
       const key = citation.ref ?? citation.url ?? `${citation.path}|${citation.label}`;
       if (!citations.some((c) => (c.ref ?? c.url ?? `${c.path}|${c.label}`) === key)) citations.push(citation);
     }
@@ -534,15 +583,20 @@ export function createChatAssistant(deps) {
     let adviceRefused = false;
     const result = (intent, content, citations = [], extra = {}) => ({ intent, content, citations, status: 'complete', filterResult: 'pass', personal: PERSONAL_INTENTS.has(intent), engine: CHAT_ENGINE, ...extra });
 
-    if (!MY.test(norm) && PLAN_ADVICE.some((pattern) => pattern.test(norm))) {
-      return withItems(result('advice_request', PLAN_REFUSAL, [], { status: 'blocked', filterResult: 'input_blocked', items: [{ intent: 'advice_request', status: 'refused', reasonCode: 'plan_levels' }] }));
+    if (!MY.test(norm) && (PLAN_ADVICE.some((pattern) => pattern.test(norm)) || PLAN_INTENT(norm))) {
+      // A plan request next to a data ask on named symbols ("lập trade plan FPT, HPG kết hợp dự báo T+2, T+5"): the data,
+      // then the plan refusal. The plan words go, so the question is not read as one about the user's own plans.
+      if (asksLookup(norm.replace(new RegExp(`\\b${LEVEL_WORDS}\\b`, 'g'), ' ')) && resolveSymbols({ text, contextSymbol: null, known: (await symbols()).set }).symbols.length) {
+        adviceRefused = PLAN_REFUSAL;
+        norm = norm.replace(/\b(trade plan|ke hoach)\b/g, ' ');
+      } else return withItems(result('advice_request', PLAN_REFUSAL, [], { status: 'blocked', filterResult: 'input_blocked', items: [{ intent: 'advice_request', status: 'refused', reasonCode: 'plan_levels' }] }));
     }
     if (ORDER_PATTERNS.some((pattern) => pattern.test(norm))) {
       // Spec 2026-11-30 §3 (revised 2026-12-05): advice alone is refused; advice next to a lookup gets the lookup and a closing refusal.
       // A lookup: data words ("dải FPT sau 5 phiên" counts) next to a ticker, written in capitals or a tracked one in lower case ("gia vnm").
       const mixed = asksLookup(norm) && (TICKER_LIKE.test(text) || resolveSymbols({ text, contextSymbol: null, known: (await symbols()).set }).symbols.length > 0);
       if (!mixed) return withItems(result('advice_request', REFUSAL, [], { status: 'blocked', filterResult: 'input_blocked', items: [{ intent: 'advice_request', status: 'refused', reasonCode: null }] }));
-      adviceRefused = true;
+      adviceRefused ||= true;
       norm = stripAdvice(norm);
     }
     if (OTHER_USER_PATTERNS.some((pattern) => pattern.test(norm))) {
@@ -554,9 +608,11 @@ export function createChatAssistant(deps) {
     let writerGateReason = null; // why the writer did not answer (metadata for the eval; not stored)
     // Hit-rate questions stay with the rules: the plan schema has no intent for the forecast history.
     if (deps.planner?.mode === 'primary' && !isPersonal(norm) && !HISTORY.test(norm) && !COMPANY.test(norm) && !HOW_TO_PLAN.test(norm)) {
-      const planned = await deps.planner.client.plan({ question: text, contextSymbol, previousTurns, priority: 'primary' });
+      // `check`: with the Ollama fallback on, a plan LM Studio got wrong is asked again from Ollama.
+      const check = (raw) => validateQueryPlan(raw, { question: text, contextSymbol, known: set, previousTurns }).ok;
+      const planned = await deps.planner.client.plan({ question: text, contextSymbol, previousTurns, priority: 'primary', check });
       const checked = planned.ok ? validateQueryPlan(planned.raw, { question: text, contextSymbol, known: set, previousTurns }) : planned;
-      const engine = `planner:${deps.planner.model}@${PROMPT_VERSION}${previousTurns.length ? `+${HISTORY_VERSION}` : ''}`;
+      const engine = `planner:${planned.model ?? deps.planner.model}@${PROMPT_VERSION}${previousTurns.length ? `+${HISTORY_VERSION}` : ''}`;
       // Phase 2 (spec 2026-12-05-chat-writer-decisions §5): a general question that passes the gate goes to the writer,
       // with the planner's standalone question; any other plan keeps today's route. A broken store closes the gate.
       if (deps.writer && checked.ok) {
@@ -652,8 +708,12 @@ export function createChatAssistant(deps) {
       const term = glossaryTerm(norm);
       const pageSymbols = page?.symbols ?? [];
       const known = !term && await knowledgeAnswer({ query: text, symbols: pageSymbols, result, requestId, route: 'rules', sayNotApproved: true });
+      // Last resort before "no data": the writer (its own code and model checks), unless the planner's gate already
+      // refused the question or it asks a VN trading rule (approved store only).
+      const written = !term && !known && deps.writer && !writerGateReason && !matchesVnRule(norm) ? await deps.writer.write({ question: text, known: set }) : null;
       outcome = term ? glossaryReply(term, result)
         : known ? (pageSymbols.length && known.items.some((item) => item.symbol) ? { ...known, content: `${fromPage(pageSymbols[0])}\n\n${known.content}` } : known)
+          : written?.ok ? result('general_finance_open', written.text, [], { engine: `writer:${deps.writer.model}@${WRITER_VERSION}`, items: [{ intent: 'general_finance_open', status: 'served' }] })
           : result('no_data', `${NO_DATA} Mình chỉ trả lời về giá, dự báo, tin tức của ${board.items.length} mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ "hướng dẫn" để xem ví dụ câu hỏi.`);
     }
     const final = withItems(refuseAdvicePart(filterOutput({ ...outcome, ...(plannerFallback && { plannerFallback }), ...(writerGateReason && { writerGate: writerGateReason }) }), adviceRefused));
@@ -1146,18 +1206,51 @@ export function createChatAssistant(deps) {
     const blocks = [];
     for (const plan of open.slice(0, 3)) {
       const head = `${plan.symbol} (${PLAN_STATUS[plan.status] ?? plan.status}): cắt lỗ ${vnd.format(plan.stop_price)}, giá kỳ vọng ${vnd.format(plan.target_price)}.`;
-      const read = calendarRead.ok ? await withBudget(deps.market.symbol(plan.symbol), adapterTimeoutMs) : calendarRead;
-      if (!read.ok || !read.value) { blocks.push(`${head}\nChưa đọc được dải dự báo và lịch giao dịch của ${plan.symbol} lúc này.`); continue; }
-      let statements = [];
-      try {
-        statements = planContext({ item: read.value, calendar: calendarRead.value, now: now(), plan: { side: plan.side ?? 'long', entry_price: Number(plan.entry_price),
-          entry_price_max: plan.entry_price_max == null ? null : Number(plan.entry_price_max), stop_price: Number(plan.stop_price), target_price: Number(plan.target_price), expires_on: plan.expires_on ?? null } }).statements;
-      } catch { /* incomplete symbol data: say so below */ }
-      blocks.push(`${head}\n${statements.length ? statements.map((s) => `• ${s.text}`).join('\n') : `Chưa có dải dự báo hay dữ liệu lịch để mô tả các mức của ${plan.symbol}.`}`);
+      blocks.push(`${head}\n${await bandLines(plan, calendarRead)}`);
     }
     const more = open.length > blocks.length ? `\n…và ${open.length - blocks.length} kế hoạch khác ở trang Trade Plan.` : '';
     return result('plans', `Vị trí các mức trong kế hoạch của bạn so với dải dự báo T+2/T+5 (tính theo giá đóng cửa gần nhất):\n\n${blocks.join('\n\n')}${more}\n\n`
       + 'Đây chỉ là mô tả vị trí các mức bạn tự đặt, không phải gợi ý đổi mức hay khuyến nghị giao dịch. Trade Plan do bạn tự lập và tự chịu trách nhiệm.', link);
+  }
+
+  // Where a plan's stop and target sit against the T+2/T+5 bands, one bullet per statement (shared by "kiểm tra kế hoạch
+  // của tôi" and the chat calculator).
+  async function bandLines(plan, calendarRead) {
+    const read = calendarRead.ok ? await withBudget(deps.market.symbol(plan.symbol), adapterTimeoutMs) : calendarRead;
+    if (!read.ok || !read.value) return `Chưa đọc được dải dự báo và lịch giao dịch của ${plan.symbol} lúc này.`;
+    let statements = [];
+    try {
+      statements = planContext({ item: read.value, calendar: calendarRead.value, now: now(), plan: { side: plan.side ?? 'long', entry_price: Number(plan.entry_price),
+        entry_price_max: plan.entry_price_max == null ? null : Number(plan.entry_price_max), stop_price: Number(plan.stop_price),
+        target_price: plan.target_price == null ? null : Number(plan.target_price), expires_on: plan.expires_on ?? null } }).statements;
+    } catch { /* incomplete symbol data: say so below */ }
+    return statements.length ? statements.map((s) => `• ${s.text}`).join('\n') : `Chưa có dải dự báo hay dữ liệu lịch để mô tả các mức của ${plan.symbol}.`;
+  }
+
+  // calculate_plan (spec 2026-12-10-chat-plan-calculator-design §4–5): every number must be one the user typed; the code
+  // sums; a draft card only when every leg the form needs is there. toolStatus is what the model reads.
+  async function planCalc(args, userTexts, board, result) {
+    const item = (status, reasonCode = null) => ({ items: [{ intent: 'plan_calc', status, reasonCode }] });
+    const typed = typedNumbers(userTexts);
+    const given = [args.capital_vnd, args.risk_pct, ...args.legs.flatMap((leg) => [leg.entry_price, leg.stop_price, leg.stop_pct, leg.target_price, leg.target_pct, leg.capital_vnd])]
+      .filter((value) => value !== undefined);
+    const strange = given.filter((value) => !isTyped(value, typed));
+    if (strange.length) {
+      return { ...result('plan_calc', `Mình chưa thấy các số ${strange.join(', ')} trong câu bạn gõ. Bạn cho mình đúng con số bạn muốn dùng nhé?`, [], item('clarify', 'not_typed')), toolStatus: 'invalid' };
+    }
+    const exchange = (symbol) => board.items.find((row) => row.symbol === symbol)?.exchange ?? 'HOSE';
+    const plan = calculatePlan({ ...args, legs: args.legs.map((leg) => ({ ...leg, exchange: exchange(leg.symbol) })) });
+    if (plan.status === 'missing') {
+      const label = (code) => PLAN_MISSING[code] ?? (code.startsWith('entry_price:') ? `giá vào ${code.slice(12)}` : `giá (hoặc %) cắt lỗ ${code.slice(5)}`);
+      return { ...result('plan_calc', `Để tính, mình cần thêm: ${plan.missing.map(label).join('; ')}. Bạn cho mình biết nhé? Mình không tự chọn các con số này thay bạn.`, [], item('missing', 'missing')), toolStatus: 'missing' };
+    }
+    if (plan.status === 'invalid') return { ...result('plan_calc', `${plan.message} Bạn kiểm tra lại giúp mình nhé?`, [], item('clarify', 'invalid')), toolStatus: 'invalid' };
+    const calendarRead = await withBudget(deps.market.calendar(), adapterTimeoutMs);
+    const bands = [];
+    for (const leg of plan.legs) bands.push(`${leg.symbol} so với dải dự báo:\n${await bandLines({ ...leg, side: 'long' }, calendarRead)}`);
+    const drafts = planDrafts(plan, args);
+    const citations = drafts.length ? [{ type: 'plan_draft', label: 'Lưu Trade Plan nháp', path: '/plans', plans: drafts }] : [];
+    return { ...result('plan_calc', [renderPlan(plan, args.capital_vnd, args.risk_pct), ...bands].join('\n\n'), citations, item('served')), toolStatus: 'served' };
   }
 
   // The user's own average cost per holding, with what it means against the latest close.

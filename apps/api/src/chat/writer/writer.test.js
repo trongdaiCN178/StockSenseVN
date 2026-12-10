@@ -87,6 +87,10 @@ describe('createWriter: draft, code check, model check (spec §5.2–5.3)', () =
     expect(await createWriter({ client: fakeClient(text(SAFE_TEXT), text('not json')) }).write({ question: 'x', known })).toMatchObject({ ok: false, reasonCode: 'writer_error' });
     expect(await createWriter({ client: fakeClient({ ok: false, reason: 'http' }) }).write({ question: 'x', known })).toMatchObject({ ok: false, reasonCode: 'writer_error' });
   });
+  it('reads a bare label too (Ollama Cloud ignores response_format)', async () => {
+    expect(await createWriter({ client: fakeClient(text(SAFE_TEXT), text('SAFE')) }).write({ question: 'x', known })).toMatchObject({ ok: true });
+    expect(await createWriter({ client: fakeClient(text(SAFE_TEXT), text('ADVICE_LEAK\n')) }).write({ question: 'x', known })).toMatchObject({ ok: false, reasonCode: 'writer_advice' });
+  });
   it('gives the check only the budget the draft left', async () => {
     let t = 0;
     const client = { calls: [], complete: async (request) => { client.calls.push(request); t += 7000; return client.calls.length === 1 ? text(SAFE_TEXT) : label('SAFE'); } };

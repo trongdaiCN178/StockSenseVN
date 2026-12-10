@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/index.js';
 import { navigate } from '../../app/navigation.js';
 import { Disclaimer, Icon } from '../../app/icons.jsx';
-import { contextFromSearch, previousTurns } from './context.js';
+import { contextFromSearch, draftPlans, draftSaver, previousTurns, sourceCitations } from './context.js';
 
 const suggestions = ['Giá FPT hôm nay?', 'Dự báo T+5 của VCB', 'Tin mới về HPG', 'VN-Index hôm nay thế nào?', 'Danh mục của tôi', 'R:R là gì?'];
 // The server keeps no chat text (2026-12-04): this tab keeps the conversation in sessionStorage, so it survives a reload
@@ -11,6 +11,9 @@ const LOCAL = (sessionId) => `stocksense.chat.${sessionId}`;
 const loadLocal = (sessionId) => { try { return JSON.parse(sessionStorage.getItem(LOCAL(sessionId)) ?? 'null'); } catch { return null; } };
 const saveLocal = (sessionId, items) => { try { sessionStorage.setItem(LOCAL(sessionId), JSON.stringify(items)); } catch { /* full or blocked: memory only */ } };
 const dropLocal = (sessionId) => { try { sessionStorage.removeItem(LOCAL(sessionId)); } catch { /* nothing kept */ } };
+const vnd = new Intl.NumberFormat('vi-VN');
+// One saver for the page: a double click on a card while it saves does nothing (spec 2026-12-10 §5.4).
+const saveDrafts = draftSaver((plan) => api.plans.create(plan));
 const time = new Intl.DateTimeFormat('vi-VN', { timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 
 // FR-M12: chat answers built from StockSense data with citations; order/advice requests are refused.
@@ -74,6 +77,15 @@ export function ChatPage() {
     finally { setBusy(false); }
   }
 
+  // A change to one message (the draft card's saved state), kept in this tab's copy of the conversation.
+  function updateMessage(id, changes) {
+    setMessages((current) => {
+      const next = current.map((message) => (message.id === id ? { ...message, ...changes } : message));
+      if (selectedId) saveLocal(selectedId, next);
+      return next;
+    });
+  }
+
   async function send(event, text = draft) {
     event?.preventDefault();
     const question = text.trim();
@@ -124,7 +136,8 @@ export function ChatPage() {
             <span>{message.role === 'user' ? 'Bạn' : 'StockSense'} · {time.format(new Date(message.created_at))}{message.status === 'blocked' ? ' · đã từ chối' : ''}</span>
             {message.items?.some((item) => item.intent === 'general_finance_open' && item.status === 'served') && <p className="chat-ai-label">Kiến thức chung do AI giải thích (tham khảo)</p>}
             <p>{message.content}</p>
-            {message.citations?.length > 0 && <div className="chat-citations"><b>Nguồn:</b>{message.citations.map((citation, index) => <Citation key={index} citation={citation} />)}</div>}
+            {draftPlans(message.citations).length > 0 && <PlanDraftCard message={message} onSaved={(saved) => updateMessage(message.id, { planSaved: saved })} />}
+            {sourceCitations(message.citations).length > 0 && <div className="chat-citations"><b>Nguồn:</b>{sourceCitations(message.citations).map((citation, index) => <Citation key={index} citation={citation} />)}</div>}
           </article>)}
           {!messages.length && <div className="chat-empty"><span className="chat-empty-icon" aria-hidden="true">◌</span><h3>Hỏi về dữ liệu của StockSense</h3><p>Ví dụ giá và biến động của một mã, dự báo T+2/T+5, tin mới, chỉ số thị trường, thuật ngữ, hoặc danh mục và Trade Plan của chính bạn. Chat không đưa lệnh hay khuyến nghị mua/bán.</p>
             <div className="chat-suggestions">{suggestions.map((question) => <button type="button" key={question} disabled={busy} onClick={() => send(null, question)}>{question}</button>)}</div>
@@ -141,6 +154,28 @@ export function ChatPage() {
       </section>
     </div>
   </section>;
+}
+
+// Calculated plans from the chat (spec 2026-12-10-chat-plan-calculator-design §5.4): saved as drafts only on this click,
+// through the Trade Plan API and its checks. message.planSaved = { done, error } is kept with the message in sessionStorage.
+function PlanDraftCard({ message, onSaved }) {
+  const plans = draftPlans(message.citations);
+  const [saving, setSaving] = useState(false);
+  const done = message.planSaved?.done ?? [];
+  const all = done.length === plans.length;
+  async function save() {
+    setSaving(true);
+    const result = await saveDrafts(message.id, plans, done);
+    setSaving(false);
+    if (result) onSaved(result);
+  }
+  return <div className="chat-plan-draft">
+    <b>Trade Plan nháp từ số liệu bạn đưa</b>
+    <ul>{plans.map((plan, index) => <li key={plan.symbol}>{plan.symbol}: vào {vnd.format(plan.entry_price)} đ · cắt lỗ {vnd.format(plan.stop_price)} đ · mục tiêu {vnd.format(plan.target_price)} đ · {vnd.format(plan.quantity)} cổ phiếu{done.includes(index) ? ' · đã lưu' : ''}</li>)}</ul>
+    {message.planSaved?.error && <p className="note bad" role="alert">{message.planSaved.error}</p>}
+    {all ? <button type="button" className="btn sm" onClick={() => navigate('/plans')}>Đã lưu — mở Trade Plan</button>
+      : <button type="button" className="btn sm pri" disabled={saving} onClick={save}>{saving ? 'Đang lưu…' : `Lưu nháp (${plans.length - done.length} plan)`}</button>}
+  </div>;
 }
 
 function Citation({ citation }) {

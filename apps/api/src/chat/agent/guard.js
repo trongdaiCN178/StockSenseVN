@@ -147,7 +147,7 @@ export function ungroundedNumbers(text, { sources, question = '', known, strict 
 
 // Internal notes and tool names must not reach the user (eval 2026-12-07: B10, B23, C07, C16, E23, E24), nor an answer
 // that repeats a paragraph (d50 wrote the same block three times).
-const INTERNAL = /(?<![\p{L}\d_])(?:get_price|get_forecast|get_indicators|get_news|search_knowledge|tool)(?![\p{L}\d_])|\[\s*số liệu|chờ phản hồi|sửa lại\s*:|(?:gọi|truy vấn|truy xuất)(?: lại)? (?:công cụ|hàm)|kết quả (?:công cụ|hàm)/iu;
+const INTERNAL = /(?<![\p{L}\d_])(?:get_price|get_forecast|get_indicators|get_news|search_knowledge|calculate_plan|tool)(?![\p{L}\d_])|\[\s*số liệu|chờ phản hồi|sửa lại\s*:|(?:gọi|truy vấn|truy xuất)(?: lại)? (?:công cụ|hàm)|kết quả (?:công cụ|hàm)/iu;
 export function internalLeak(text) {
   if (INTERNAL.test(String(text))) return true;
   const paragraphs = String(text).split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p.length >= 40);

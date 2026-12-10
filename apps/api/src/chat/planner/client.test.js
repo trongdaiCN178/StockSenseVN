@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createPlannerClient } from './client.js';
+import { createPlannerClient, withFallback } from './client.js';
 
 const reply = (content) => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }] }) });
 // A fetch that answers when told to; `respectAbort: false` models a server that keeps the request after the client aborts.
@@ -133,5 +133,35 @@ describe('client: tool calling for the chat agent', () => {
     calls[1].resolve(reply('x'));
     await plain;
     expect(JSON.parse(calls[1].init.body).tools).toBeUndefined();
+  });
+});
+
+describe('withFallback: LM Studio first, Ollama when it cannot be trusted', () => {
+  const stub = (out) => { const calls = []; return { calls, complete: async (a) => (calls.push(a), out), plan: async (a) => (calls.push(a), out), stats: () => ({}) }; };
+  const ask = (content) => ({ messages: [{ role: 'system', content: 's' }, { role: 'user', content }], budgetMs: 10 });
+  const setup = (first) => { const lm = stub(first), ol = stub({ ok: true, raw: 'ollama' }); return { lm, ol, c: withFallback(lm, ol, { model: 'glm', longChars: 20 }) }; };
+
+  it('keeps a good LM Studio answer', async () => {
+    const { c, ol } = setup({ ok: true, raw: 'lm', finishReason: 'stop' });
+    expect(await c.complete(ask('ngắn'))).toMatchObject({ raw: 'lm' });
+    expect(ol.calls).toHaveLength(0);
+  });
+  it.each([[{ ok: false, reason: 'timeout' }, 'timeout'], [{ ok: false, reason: 'busy' }, 'busy'], [{ ok: true, raw: 'x', finishReason: 'length' }, 'length']])(
+    'falls back when LM Studio hits a limit or fails (%j)', async (first, why) => {
+      const { c, ol } = setup(first);
+      expect(await c.complete(ask('ngắn'))).toMatchObject({ raw: 'ollama', model: 'glm', fallback: why });
+      expect(ol.calls[0].budgetMs).toBeUndefined(); // own budget
+    });
+  it('sends a long question straight to Ollama', async () => {
+    const { c, lm } = setup({ ok: true, raw: 'lm' });
+    expect(await c.complete(ask('x'.repeat(21)))).toMatchObject({ fallback: 'long_question' });
+    expect(lm.calls).toHaveLength(0);
+  });
+  it('asks Ollama again when the plan fails the check; shadow never leaves LM Studio', async () => {
+    const { c } = setup({ ok: true, raw: 'bad plan' });
+    expect(await c.plan({ question: 'q', check: (raw) => raw !== 'bad plan' })).toMatchObject({ raw: 'ollama', fallback: 'check' });
+    const shadow = setup({ ok: false, reason: 'busy' });
+    expect(await shadow.c.plan({ question: 'x'.repeat(30), priority: 'shadow' })).toMatchObject({ ok: false, reason: 'busy' });
+    expect(shadow.ol.calls).toHaveLength(0);
   });
 });

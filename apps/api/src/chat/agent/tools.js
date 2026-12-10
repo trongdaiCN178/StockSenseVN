@@ -28,7 +28,19 @@ export const TOOLS = [
     symbols: symbolList('Mã liên quan, nếu có'),
     topic: { type: 'string', enum: ['concept', 'company_profile'], description: 'Mặc định concept' } }, ['query']),
 ];
-const NAMES = new Set(TOOLS.map((tool) => tool.function.name));
+// Offered only for a Trade Plan request (spec 2026-12-10-chat-plan-calculator-design); the backend does every sum.
+const money = (description) => ({ type: 'number', description });
+export const PLAN_TOOL = fn('calculate_plan', 'Tính Trade Plan từ CHÍNH các con số người dùng đã gõ: khối lượng tối đa, tiền lỗ nếu chạm cắt lỗ, R:R, '
+  + 'vị trí các mức so với dải dự báo T+2/T+5. Chỉ điền số người dùng nêu; người dùng chưa nêu thì BỎ TRỐNG trường đó, '
+  + 'không tự chọn hay đoán giá vào, cắt lỗ, mục tiêu, % rủi ro hay cách chia vốn. Giá tính bằng đồng (98 nghìn = 98000).',
+{ capital_vnd: money('Tổng vốn, đồng (120tr = 120000000)'), risk_pct: money('% tổng vốn chấp nhận mất mỗi lệnh, ví dụ 2'),
+  legs: { type: 'array', minItems: 1, maxItems: MAX_TOOL_SYMBOLS, description: 'Mỗi mã một phần tử',
+    items: { type: 'object', additionalProperties: false, required: ['symbol'], properties: {
+      symbol: { type: 'string' }, entry_price: money('Giá vào'), stop_price: money('Giá cắt lỗ'), stop_pct: money('Cắt lỗ theo % dưới giá vào'),
+      target_price: money('Giá mục tiêu'), target_pct: money('Mục tiêu theo % trên giá vào'), capital_vnd: money('Vốn dành cho mã này, nếu người dùng nêu') } } } },
+['legs']);
+const PLAN_NUMBERS = ['entry_price', 'stop_price', 'stop_pct', 'target_price', 'target_pct', 'capital_vnd'];
+const NAMES = new Set([...TOOLS, PLAN_TOOL].map((tool) => tool.function.name));
 
 // → { ok: true, args } with symbols upper-cased and checked against the board, or { ok: false, message, unknown } for the
 // model (unknown: the untracked symbols asked for, so the answer can record them).
@@ -57,6 +69,19 @@ export function checkArgs(name, args, { known }) {
     if (!Array.isArray(horizons) || !horizons.every((h) => h === 't2' || h === 't5')) return fail('horizons chỉ nhận t2, t5.');
     if (unknown.length) return notTracked();
     return { ok: true, args: { symbols, horizons: horizons.length ? [...new Set(horizons)] : ['t2', 't5'] } };
+  }
+  if (name === 'calculate_plan') {
+    const positive = (value) => value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0);
+    if (!Array.isArray(args.legs) || !args.legs.length || args.legs.length > MAX_TOOL_SYMBOLS) return fail(`legs cần 1 đến ${MAX_TOOL_SYMBOLS} mã.`);
+    if (!positive(args.capital_vnd) || !positive(args.risk_pct)) return fail('capital_vnd và risk_pct phải là số lớn hơn 0.');
+    const legs = [];
+    for (const leg of args.legs) {
+      if (!leg || typeof leg !== 'object' || !PLAN_NUMBERS.every((key) => positive(leg[key]))) return fail('Mỗi mã cần symbol; các mức giá phải là số lớn hơn 0.');
+      const one = symbol(leg.symbol);
+      if (one) legs.push({ symbol: one, ...Object.fromEntries(PLAN_NUMBERS.filter((key) => leg[key] !== undefined).map((key) => [key, leg[key]])) });
+    }
+    if (unknown.length) return notTracked();
+    return { ok: true, args: { ...(args.capital_vnd !== undefined && { capital_vnd: args.capital_vnd }), ...(args.risk_pct !== undefined && { risk_pct: args.risk_pct }), legs } };
   }
   if (name === 'search_knowledge') {
     const symbols = list(args.symbols);

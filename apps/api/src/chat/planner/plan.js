@@ -1,5 +1,3 @@
-// QueryPlan: what Bonsai returns for one question (spec 2026-11-30-chat-llm-planner-design §4–5). The model only says
-// which parts the user asked about; the backend checks the plan here and does everything else.
 import { resolveSymbols } from '../question.js';
 
 export const PLAN_VERSION = 'plan-v2';

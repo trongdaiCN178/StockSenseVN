@@ -25,7 +25,7 @@ import { createChatAssistant } from './chat/assistant.js';
 import { knowledgeMode } from './knowledge/index.js';
 import { createChatQuota } from './chat/quota.js';
 import { handleChatMessage } from './chat/send.js';
-import { createPlannerClient } from './chat/planner/client.js';
+import { createPlannerClient, withFallback } from './chat/planner/client.js';
 import { createWriter } from './chat/writer/writer.js';
 import { createAgent } from './chat/agent/agent.js';
 import { createNotificationPreferencesRepository, createNotificationChannelsRepository, validateNotificationPreferences, hashVerificationCode } from './notifications/repository.js';
@@ -141,16 +141,29 @@ if (agentMode === 'on' && !stagingDatabase && process.env.CHAT_AGENT_LIVE !== '1
   throw new Error('CHAT_AGENT=on outside a _staging database needs CHAT_AGENT_LIVE=1: customers get model-written answers.');
 }
 const plannerModel = process.env.LMSTUDIO_MODEL || 'qwen/qwen3.5-9b';
-// One LM Studio queue for the planner, the writer and the agent.
-const llmClient = plannerMode === 'off' && agentMode === 'off' ? null
+// LM Studio only reads the question (the planner). With OLLAMA_API_KEY set, Ollama Cloud writes every answer (the agent and
+// the writer): customers' questions then leave the server for ollama.com. Without the key LM Studio writes, as before.
+// CHAT_OLLAMA_FALLBACK=on: a plan LM Studio cannot make (too long, a limit hit, a failed or refused plan) comes from Ollama.
+const ollamaFallback = process.env.CHAT_OLLAMA_FALLBACK === 'on';
+if (ollamaFallback && !process.env.OLLAMA_API_KEY) throw new Error('CHAT_OLLAMA_FALLBACK=on needs OLLAMA_API_KEY.');
+const lmStudio = plannerMode === 'off' && agentMode === 'off' ? null
   : createPlannerClient({ baseUrl: process.env.LMSTUDIO_URL || 'http://127.0.0.1:1883', model: plannerModel, apiKey: process.env.LMSTUDIO_API_KEY || null,
     budgetMs: Number(process.env.CHAT_LLM_BUDGET_MS) || 6000 });
+const ollamaModel = process.env.OLLAMA_MODEL || 'glm-5.3-flash';
+const ollama = process.env.OLLAMA_API_KEY
+  ? createPlannerClient({ baseUrl: 'https://ollama.com', model: ollamaModel, apiKey: process.env.OLLAMA_API_KEY, budgetMs: Number(process.env.CHAT_OLLAMA_BUDGET_MS) || 15000 }) : null;
+const llmClient = lmStudio && ollama && ollamaFallback
+  ? withFallback(lmStudio, ollama, { model: ollamaModel, longChars: Number(process.env.CHAT_OLLAMA_LONG_CHARS) || 500,
+    onFallback: (why) => app.log.info({ chatLlmFallback: why }, 'chat llm fallback to ollama') })
+  : lmStudio;
+const writerClient = ollama ?? llmClient;
+const writerModel = ollama ? ollamaModel : plannerModel;
 const planner = plannerMode === 'off' ? null : { mode: plannerMode, model: plannerModel, client: llmClient };
 const agent = agentMode === 'off' ? null
-  : { model: plannerModel, ...createAgent({ client: llmClient, budgetMs: Number(process.env.CHAT_AGENT_BUDGET_MS) || 15000 }) };
+  : { model: writerModel, ...createAgent({ client: writerClient, budgetMs: Number(process.env.CHAT_AGENT_BUDGET_MS) || 15000, ...(ollama && { callTokens: 600 }) }) };
 // Phase 2 writer (spec 2026-12-05-chat-writer-decisions §5.5): CHAT_WRITER=off|staging|on, off by default. staging runs only on a
 // _staging database; on outside one needs CHAT_WRITER_LIVE=1 (the owner grades sets A/B/C first). It reads the planner's
-// plan and shares its LM Studio queue. Rollback: CHAT_WRITER=off and restart.
+// plan; it writes with Ollama when OLLAMA_API_KEY is set. Rollback: CHAT_WRITER=off and restart.
 const writerMode = process.env.CHAT_WRITER || 'off';
 if (!['off', 'staging', 'on'].includes(writerMode)) throw new Error(`CHAT_WRITER must be off, staging or on (got ${writerMode})`);
 if (writerMode !== 'off' && plannerMode !== 'primary') throw new Error('CHAT_WRITER needs CHAT_PLANNER=primary: the writer reads the plan.');
@@ -158,9 +171,16 @@ if (writerMode === 'staging' && !stagingDatabase) throw new Error('CHAT_WRITER=s
 if (writerMode === 'on' && !stagingDatabase && process.env.CHAT_WRITER_LIVE !== '1') {
   throw new Error('CHAT_WRITER=on outside a _staging database needs CHAT_WRITER_LIVE=1: customers get model-written answers.');
 }
-const writer = writerMode === 'off' || agent ? null
-  : { model: plannerModel, ...createWriter({ client: planner.client, budgetMs: Number(process.env.CHAT_WRITER_BUDGET_MS) || 9000 }) };
-const chatAssistant = createChatAssistant({ market: chatMarket, portfolios, plans, journal, watchlist: personalMarketTools, faqDrafts: knowledgeServing.allowDrafts, knowledgePolicy: knowledgeServing.policy,
+// Also with the agent on: when the agent fails, the rules route asks the writer before "no data".
+const writer = writerMode === 'off' ? null
+  : { model: writerModel, ...createWriter({ client: writerClient, budgetMs: Number(process.env.CHAT_WRITER_BUDGET_MS) || 15000 }) };
+if (ollama && (agent || writer)) app.log.info({ chatWriter: ollamaModel }, 'chat answers written by ollama; lm studio plans only');
+// Trade Plan calculator in chat (spec 2026-12-10-chat-plan-calculator-design): off by default; needs the agent. Off: a plan
+// request gets the forecast data and the plan refusal, as before. Rollback: CHAT_PLAN_CALC=off and restart.
+const planCalcMode = process.env.CHAT_PLAN_CALC || 'off';
+if (!['off', 'on'].includes(planCalcMode)) throw new Error(`CHAT_PLAN_CALC must be off or on (got ${planCalcMode})`);
+if (planCalcMode === 'on' && !agent) throw new Error('CHAT_PLAN_CALC=on needs CHAT_AGENT on: the calculator is an agent tool.');
+const chatAssistant = createChatAssistant({ planCalc: planCalcMode === 'on', market: chatMarket, portfolios, plans, journal, watchlist: personalMarketTools, faqDrafts: knowledgeServing.allowDrafts, knowledgePolicy: knowledgeServing.policy,
   adapterTimeoutMs: Number(process.env.CHAT_ADAPTER_TIMEOUT_MS) || 2000, planner, writer, agent, plannerLog: (entry) => app.log.info({ chatPlanner: entry }, 'chat planner'),
   // Metadata only (request id, route, status, entry ids@versions, latency, reason): never the question or the answer.
   knowledgeLog: (entry) => app.log.info({ chatKnowledge: entry }, 'chat knowledge') });

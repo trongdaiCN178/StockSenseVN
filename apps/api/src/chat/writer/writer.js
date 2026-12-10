@@ -71,7 +71,8 @@ export function createWriter({ client, budgetMs = 9000, now = () => performance.
     responseFormat: CHECK_FORMAT, maxTokens: 30, budgetMs: left() });
     if (!checked.ok) return stop(failed(checked));
     let verdict;
-    try { verdict = JSON.parse(checked.raw).label; } catch { verdict = null; }
+    // Ollama Cloud ignores response_format and answers the bare label ("SAFE"); LM Studio answers {"label":"SAFE"}.
+    try { verdict = JSON.parse(checked.raw).label; } catch { verdict = checked.raw.trim(); }
     if (!LABELS.includes(verdict)) return stop('writer_error');
     if (verdict !== 'SAFE') return stop(REASON[verdict]);
     return { ok: true, text: draft, ms: now() - start };

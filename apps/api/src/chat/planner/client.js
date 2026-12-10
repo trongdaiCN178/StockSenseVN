@@ -64,3 +64,28 @@ export function createPlannerClient({ baseUrl, model, apiKey = null, fetch = glo
 
   return { plan, complete, stats: () => ({ running: active, waiting: line.length }) };
 }
+
+// LM Studio first, Ollama Cloud (an OpenAI-compatible client at https://ollama.com) when LM Studio cannot be trusted with the
+// question: it is longer than `longChars` (sent straight to the fallback), the call hit a limit (timeout, no free slot,
+// max_tokens) or failed (http, network, parse), or the planner's `check` refused the plan. The fallback gets its own budget.
+// ponytail: shadow scoring never goes to the cloud; the agent's code checks after its run do not retry on the fallback.
+export function withFallback(primary, fallback, { model, longChars = 500, onFallback = () => {} }) {
+  const lastUser = (messages) => messages.findLast((message) => message.role === 'user')?.content;
+  async function route(call, { budgetMs, ...args }, text, check = null) {
+    const own = budgetMs === undefined ? args : { ...args, budgetMs };
+    if (args.priority === 'shadow') return primary[call](own);
+    let why = typeof text === 'string' && text.length > longChars ? 'long_question' : null;
+    if (!why) {
+      const first = await primary[call](own);
+      why = !first.ok ? first.reason : first.finishReason === 'length' ? 'length' : check && !first.toolCalls && !check(first.raw) ? 'check' : null;
+      if (!why) return first;
+    }
+    onFallback(why);
+    return { ...await fallback[call](args), model, fallback: why };
+  }
+  return {
+    complete: (args) => route('complete', args, lastUser(args.messages)),
+    plan: ({ check, ...args }) => route('plan', args, args.question, check),
+    stats: primary.stats,
+  };
+}

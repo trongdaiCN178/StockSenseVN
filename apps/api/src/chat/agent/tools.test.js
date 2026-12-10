@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { broadCategory, checkArgs, ruleEntries, TOOLS } from './tools.js';
+import { broadCategory, checkArgs, PLAN_TOOL, ruleEntries, TOOLS } from './tools.js';
 
 const known = new Map([['FPT', {}], ['HPG', {}], ['VNM', {}], ['SSI', {}]]);
 
@@ -42,4 +42,23 @@ describe('approved rule entries named by a question (eval 2026-12-07)', () => {
     ['bien do hose', ['price-band-limit']], ['Phát hành thêm thì giá tham chiếu điều chỉnh ra sao?', ['reference-price']],
     ['Cắt lỗ bao nhiêu % là hợp lý?', []], ['Phiên ATO và ATC là gì?', []], ['Sàn UPCoM giao dịch mấy giờ?', []], ['Phí giao dịch là bao nhiêu?', []],
   ])('%s → %j', (text, ids) => expect(ruleEntries(text)).toEqual(ids));
+});
+
+describe('calculate_plan (spec 2026-12-10): the user\'s numbers only, symbols on the board', () => {
+  it('is a separate tool, not one of the five', () => {
+    expect(PLAN_TOOL.function.name).toBe('calculate_plan');
+    expect(TOOLS.map((tool) => tool.function.name)).not.toContain('calculate_plan');
+  });
+  it('upper-cases symbols and keeps the numbers given', () => {
+    expect(checkArgs('calculate_plan', { capital_vnd: 120000000, risk_pct: 2, legs: [{ symbol: 'fpt', entry_price: 98000 }] }, { known }))
+      .toEqual({ ok: true, args: { capital_vnd: 120000000, risk_pct: 2, legs: [{ symbol: 'FPT', entry_price: 98000 }] } });
+  });
+  it('reports an untracked symbol, a bad number and too many legs', () => {
+    expect(checkArgs('calculate_plan', { legs: [{ symbol: 'XYZ', entry_price: 1000 }] }, { known })).toMatchObject({ ok: false, unknown: ['XYZ'] });
+    expect(checkArgs('calculate_plan', { legs: [{ symbol: 'FPT', entry_price: -1 }] }, { known }).ok).toBe(false);
+    expect(checkArgs('calculate_plan', { risk_pct: '2', legs: [{ symbol: 'FPT' }] }, { known }).ok).toBe(false);
+    const leg = { symbol: 'FPT' };
+    expect(checkArgs('calculate_plan', { legs: [leg, leg, leg, leg] }, { known }).ok).toBe(false);
+    expect(checkArgs('calculate_plan', { legs: [] }, { known }).ok).toBe(false);
+  });
 });

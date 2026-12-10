@@ -215,3 +215,9 @@ describe('agent-v1.1 round 3: textbook figures next to a real symbol, ranges, mo
     expect(adviceLeak('Đa dạng hóa: phân bổ 40 triệu vào FPT, 30 triệu vào HPG.', { known })).toBe(true);
   });
 });
+
+describe('adviceLeak and the Trade Plan calculator (spec 2026-12-10)', () => {
+  it('reads a computed maximum quantity as arithmetic, not advice', () => {
+    expect(adviceLeak('Khối lượng tối đa theo mức rủi ro của bạn: 400 cổ phiếu FPT (39.200.000 đ).', { known: new Set(['FPT']) })).toBe(false);
+  });
+});

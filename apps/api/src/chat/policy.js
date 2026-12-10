@@ -2,7 +2,7 @@
 
 // Lowercase without Vietnamese diacritics, so "giá" and "gia" match the same patterns.
 export function normalize(text) {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').trim();
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' ').replace(/\btradeplan\b/g, 'trade plan').trim();
 }
 
 // FR-M12-04: phrases an answer must never contain.

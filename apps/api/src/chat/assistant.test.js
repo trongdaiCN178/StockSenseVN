@@ -1,7 +1,7 @@
 // FR-M12-08: anti-fabrication suite for the rule-based chat. Factual questions must quote the stored data;
 // trap questions (orders, unknown symbols, missing data, other users' data) must be refused or answered with NO_DATA.
 import { describe, it, expect, vi } from 'vitest';
-import { createChatAssistant, filterOutput, violatesPolicy, NO_DATA, REFUSAL, PLAN_REFUSAL, ADVICE_PART_REFUSAL } from './assistant.js';
+import { createChatAssistant, filterOutput, violatesPolicy, NO_DATA, REFUSAL, PLAN_REFUSAL, ADVICE_PART_REFUSAL, PLAN_CALC_NOTE, PLAN_CALC_DOWN } from './assistant.js';
 import { PROMPT_VERSION } from './planner/plan.js';
 import { createAgent } from './agent/agent.js';
 import { applyForecastState } from '../market/session-band.js';
@@ -921,6 +921,13 @@ describe('Trade Plan help without choosing levels (FR-M12-03, BR-M16-04)', () =>
       expect(reply, question).toMatchObject({ intent: 'advice_request', status: 'blocked', content: PLAN_REFUSAL });
     }
   });
+  it('a plan request next to a forecast ask gets the forecasts, then the plan refusal, never "no plans" (live 2026-12-10)', async () => {
+    const reply = await ask('Hiện tại tôi đang có 120tr tiền vốn và muốn lập một trade plan đối với 2 mã FPT, HPG. Hãy giúp tôi kết hợp với các thông tin hiện có trong hệ thống như dự báo T+2, T+5 của 2 mã này và gợi ý cho tôi một tradeplan.');
+    expect(reply.content).not.toContain('Bạn chưa có Trade Plan');
+    expect(reply.content.endsWith(PLAN_REFUSAL)).toBe(true);
+    expect(reply.items.filter((i) => i.intent === 'forecast').map((i) => i.symbol)).toEqual(expect.arrayContaining(['FPT', 'HPG']));
+    expect((await ask('Gợi ý cho tôi một tradeplan FPT')).content).toBe(PLAN_REFUSAL);
+  });
   it('does not refuse definitions, the how-to, or the user\'s own levels', async () => {
     expect((await ask('Cắt lỗ là gì')).intent).toBe('glossary');
     expect((await ask('Cắt lỗ của tôi bao nhiêu')).intent).toBe('plans');
@@ -1200,5 +1207,122 @@ describe('chat agent v1.1 round 3: when a tool call is required', () => {
     expect(await choicesFor('VN-Index hôm nay?')).toBe('required');
     expect(await choicesFor('Tin mới nhất?', { contextSymbol: 'FPT' })).toBe('required');
     expect(await choicesFor('Thế T+2 thôi?', { previousTurns: [{ question: 'Dự báo FPT?', parts: [{ intent: 'forecast', symbol: 'FPT', horizon: 't5' }] }] })).toBe('required');
+  });
+});
+
+describe('the writer before "no data"', () => {
+  const question = 'Hiệu ứng Veblen là gì?';
+  it('asks the writer before answering "no data", and still says "no data" when the writer cannot answer', async () => {
+    const writer = (outcome) => ({ model: 'glm-test', write: async () => outcome });
+    expect((await createChatAssistant(deps).answer({ user: trader, question })).intent).toBe('no_data');
+    const written = await createChatAssistant({ ...deps, writer: writer({ ok: true, text: 'Giải thích chung.' }) }).answer({ user: trader, question });
+    expect(written).toMatchObject({ intent: 'general_finance_open', content: 'Giải thích chung.', engine: 'writer:glm-test@writer-v1' });
+    expect(written.items).toEqual([expect.objectContaining({ intent: 'general_finance_open', status: 'served' })]);
+    const declined = await createChatAssistant({ ...deps, writer: writer({ ok: false, reasonCode: 'writer_declined' }) }).answer({ user: trader, question });
+    expect(declined.intent).toBe('no_data');
+  });
+});
+
+describe('chat Trade Plan calculator (CHAT_PLAN_CALC, spec 2026-12-10): the user\'s levels, code sums, a draft on click', () => {
+  const call = (args) => ({ ok: true, raw: '', toolCalls: [{ id: 'p1', type: 'function', function: { name: 'calculate_plan', arguments: JSON.stringify(args) } }] });
+  const text = (raw) => ({ ok: true, raw });
+  const question = 'Vốn 120tr, rủi ro 2%. FPT vào 98, cắt lỗ 93, mục tiêu 110 — lập trade plan giúp tôi';
+  const full = { capital_vnd: 120000000, risk_pct: 2, legs: [{ symbol: 'FPT', entry_price: 98000, stop_price: 93000, target_price: 110000 }] };
+  const withPlan = (planCalc, ...answers) => {
+    const sent = [];
+    const client = { complete: async (request) => { sent.push({ tools: request.tools, messages: request.messages.map((m) => ({ ...m })) }); return answers.shift() ?? { ok: false, reason: 'network' }; } };
+    return { sent, bot: createChatAssistant({ ...deps, planCalc, agent: { model: 'glm-test', ...createAgent({ client }) } }) };
+  };
+  const toolResult = (sent) => JSON.parse(sent[1].messages.at(-1).content);
+
+  it('answers with the code\'s numbers, the closing note and a plan_draft citation', async () => {
+    const { bot, sent } = withPlan(true, call(full), text('Với số liệu bạn đưa: khối lượng tối đa 400 cổ phiếu FPT, lỗ 2.000.000 đ nếu chạm cắt lỗ, R:R 1:2,4.'));
+    const reply = await bot.answer({ user: trader, question });
+    expect(toolResult(sent).status).toBe('served');
+    expect(reply.content).toContain('400');
+    expect(reply.content.endsWith(PLAN_CALC_NOTE)).toBe(true);
+    expect(reply.citations.filter((c) => c.type === 'plan_draft')).toEqual([expect.objectContaining({
+      plans: [expect.objectContaining({ symbol: 'FPT', quantity: 400, status: 'draft', capital_vnd: 120000000, risk_pct: 2 })] })]);
+  });
+  it('refuses a number the user never typed', async () => {
+    const { bot, sent } = withPlan(true, call({ ...full, legs: [{ ...full.legs[0], entry_price: 97000 }] }), text('Bạn kiểm tra lại giá vào giúp mình nhé?'));
+    const reply = await bot.answer({ user: trader, question });
+    expect(toolResult(sent)).toMatchObject({ status: 'invalid' });
+    expect(toolResult(sent).content).toContain('97000');
+    expect(reply.citations.some((c) => c.type === 'plan_draft')).toBe(false);
+  });
+  it('asks for what is missing, without a draft', async () => {
+    const { bot, sent } = withPlan(true, call({ ...full, risk_pct: undefined }), text('Bạn chấp nhận mất tối đa bao nhiêu % vốn cho mỗi lệnh?'));
+    const reply = await bot.answer({ user: trader, question: 'Vốn 120tr. FPT vào 98, cắt lỗ 93, mục tiêu 110 — lập trade plan giúp tôi' });
+    expect(toolResult(sent).status).toBe('missing');
+    expect(toolResult(sent).content).toContain('% rủi ro');
+    expect(reply.citations.some((c) => c.type === 'plan_draft')).toBe(false);
+  });
+  it('says it cannot calculate now when the agent fails, never "no plans"', async () => {
+    const reply = await withPlan(true).bot.answer({ user: trader, question });
+    expect(reply.content).toBe(PLAN_CALC_DOWN);
+  });
+  it('keeps today\'s refusal while the flag is off', async () => {
+    const reply = await withPlan(false, text('x')).bot.answer({ user: trader, question });
+    expect(reply.content).toContain(PLAN_REFUSAL);
+    expect(reply.content).not.toContain('Bạn chưa có Trade Plan');
+  });
+  it('does not offer the tool to a role without quantity sizing', async () => {
+    const { bot, sent } = withPlan(true, text('x'));
+    await bot.answer({ user: { id: 'a', role: 'admin' }, question });
+    expect(sent.flatMap((s) => s.tools ?? []).some((t) => t.function.name === 'calculate_plan')).toBe(false);
+  });
+  it('shows the code\'s own calculation when the model\'s text fails a check (eval r06)', async () => {
+    const { bot } = withPlan(true, call(full), text('Khối lượng tối đa 777 cổ phiếu FPT.'));
+    const reply = await bot.answer({ user: trader, question });
+    expect(reply.content).toContain('400 cổ phiếu');
+    expect(reply.content).not.toContain('777');
+    expect(reply.content.endsWith(PLAN_CALC_NOTE)).toBe(true);
+    expect(reply.citations.some((c) => c.type === 'plan_draft')).toBe(true);
+  });
+  it('drops a model text that picks a level for the user and asks in the code\'s words (approach A)', async () => {
+    const { bot } = withPlan(true, call({ ...full, risk_pct: undefined }), text('Bạn nên để rủi ro 777% nhé?'));
+    const reply = await bot.answer({ user: trader, question: 'Vốn 120tr. FPT vào 98, cắt lỗ 93, mục tiêu 110 — lập trade plan giúp tôi' });
+    expect(reply.content).toContain('% rủi ro');
+    expect(reply.content).not.toContain('777');
+    expect(reply.content).not.toBe(PLAN_CALC_DOWN);
+  });
+  it('drafts the last calculation of a turn, not the first (final review)', async () => {
+    const second = { ...full, legs: [{ ...full.legs[0], stop_price: 95000 }] };
+    const { bot } = withPlan(true, call(full), call(second), text('Đã tính lại theo cắt lỗ 95.000 đ.'));
+    const reply = await bot.answer({ user: trader, question: 'Vốn 120tr, rủi ro 2%. FPT vào 98, cắt lỗ 93 hoặc 95, mục tiêu 110 — lập trade plan giúp tôi' });
+    const drafts = reply.citations.filter((c) => c.type === 'plan_draft');
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0].plans[0].stop_price).toBe(95000);
+  });
+  it.each([
+    'Vốn 120tr, rủi ro 20%, FPT vào 98, cắt lỗi 40, mục tiêu 120, giúp tôi tính toán & lập trade palan', // live 2026-12-10, two typos
+    'Vốn 120tr, rủi ro 2%, FPT vào 98, cắt lỗ 93, mục tiêu 110',
+    'tính giúp mình tradeplan FPT vào 98 stoploss 93',
+  ])('offers the calculator for a plan request written loosely: %s', async (asked) => {
+    const { bot, sent } = withPlan(true, text('x'));
+    await bot.answer({ user: trader, question: asked });
+    expect(sent[0].tools.some((t) => t.function.name === 'calculate_plan')).toBe(true);
+  });
+  it.each(['Giá FPT hôm nay?', 'Cắt lỗ là gì?', 'Dự báo FPT T+5 và rủi ro thế nào?', 'Kế hoạch của tôi', 'Cách lập trade plan như thế nào?'])(
+    'does not offer it for other questions: %s', async (asked) => {
+      const { bot, sent } = withPlan(true, text('x'));
+      await bot.answer({ user: trader, question: asked });
+      expect(sent.flatMap((s) => s.tools ?? []).some((t) => t.function.name === 'calculate_plan')).toBe(false);
+    });
+  it('keeps a follow-up turn of a plan conversation on the calculator (eval t01)', async () => {
+    const { bot, sent } = withPlan(true, text('Bạn cho mình thêm giá cắt lỗ nhé?'));
+    const previousTurns = [{ question: 'Lập trade plan FPT vào 98 mục tiêu 110 giúp tôi.', parts: [{ intent: 'plan_calc', symbol: null, horizon: null }] }];
+    await bot.answer({ user: trader, question: 'Vốn 120tr, rủi ro 2%.', previousTurns });
+    expect(sent[0].tools.some((t) => t.function.name === 'calculate_plan')).toBe(true);
+  });
+  it('lets the answer repeat the user\'s own numbers in another form (eval m02: "24" → "24.000 đ")', async () => {
+    const { bot } = withPlan(true, call({ capital_vnd: 120000000, legs: [{ symbol: 'FPT', entry_price: 98000, stop_price: 93000 }] }),
+      text('Bạn đã cho vốn 120.000.000 đ, giá vào FPT 98.000 đ, cắt lỗ 93.000 đ. Bạn chấp nhận mất tối đa bao nhiêu % vốn mỗi lệnh?'));
+    const reply = await bot.answer({ user: trader, question: 'Vốn 120tr. FPT vào 98, cắt lỗ 93 — lập trade plan giúp tôi' });
+    expect(reply.content).toContain('bao nhiêu % vốn');
+  });
+  it('still lists the user\'s own plans for "kế hoạch của tôi"', async () => {
+    expect((await withPlan(true).bot.answer({ user: trader, question: 'Kế hoạch của tôi' })).intent).toBe('plans');
   });
 });

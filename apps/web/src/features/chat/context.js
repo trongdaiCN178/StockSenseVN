@@ -23,3 +23,29 @@ export function previousTurns(messages) {
   });
   return turns.slice(-PREVIOUS_TURNS);
 }
+
+// Trade Plan draft card (spec 2026-12-10-chat-plan-calculator-design §5.4): the server puts the calculated plans in a
+// plan_draft citation; it is shown as a save card, not as a source.
+export const draftPlans = (citations) => (citations ?? []).filter((c) => c.type === 'plan_draft').flatMap((c) => c.plans ?? []);
+export const sourceCitations = (citations) => (citations ?? []).filter((c) => c.type !== 'plan_draft');
+
+// Saves the plans in order with `create`; a second click on the same card while saving does nothing (returns null).
+// → { done: indexes saved so far, error: the first failure's message or null }; pass `done` back to retry the rest.
+export function draftSaver(create) {
+  const busy = new Set();
+  return async function save(key, plans, done = []) {
+    if (busy.has(key)) return null;
+    busy.add(key);
+    let saved = [...done];
+    try {
+      for (const [index, plan] of plans.entries()) {
+        if (saved.includes(index)) continue;
+        await create(plan);
+        saved = [...saved, index];
+      }
+      return { done: saved, error: null };
+    } catch (error) {
+      return { done: saved, error: error?.message || 'Chưa lưu được kế hoạch.' };
+    } finally { busy.delete(key); }
+  };
+}
