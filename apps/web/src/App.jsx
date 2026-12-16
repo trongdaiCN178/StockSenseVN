@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useAuth } from './auth/AuthContext.jsx';
 import { LoginPage } from './features/auth/LoginPage.jsx';
+import { Landing } from './features/landing/Landing.jsx';
 import { OverviewPage } from './features/market-overview/OverviewPage.jsx';
 import { AppShell } from './app/AppShell.jsx';
 import { RequireCapability } from './app/RequireCapability.jsx';
@@ -26,20 +27,20 @@ import { ResetPasswordPage } from './features/auth/ResetPasswordPage.jsx';
 import { RegisterPage } from './features/auth/RegisterPage.jsx';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage.jsx';
 import { AccountPage } from './features/settings/AccountPage.jsx';
-import { AdminRoleRequestsPage } from './features/admin/AdminRoleRequestsPage.jsx';
 import { AdminChatLogPage } from './features/admin/AdminChatLogPage.jsx';
 import { AlertsPage } from './features/alerts/AlertsPage.jsx';
+import { LegalPage } from './features/legal/LegalPage.jsx';
+import { LEGAL_DOCS } from './features/legal/legalText.js';
 import { TabbedHub } from './app/TabbedHub.jsx';
 
 const SETTINGS_TABS = [
   { path: '/settings/notifications', label: 'Kênh thông báo', capability: 'notifications.channels.manage.self', component: NotificationSettingsPage },
   { path: '/settings/investment', label: 'Hồ sơ đầu tư', capability: 'profile.investment.manage.self', component: InvestmentProfilePage },
-  { path: '/settings/account', label: 'Tài khoản & vai trò', capability: 'account.manage.self', component: AccountPage },
+  { path: '/settings/account', label: 'Tài khoản', capability: 'account.manage.self', component: AccountPage },
   { path: '/settings/password', label: 'Đổi mật khẩu', capability: null, component: ChangePasswordPage },
 ];
 const ADMIN_TABS = [
   { path: '/admin/users', label: 'Người dùng & audit', capability: 'admin.users.manage', component: AdminUsersPage },
-  { path: '/admin/role-requests', label: 'Yêu cầu nâng quyền', capability: 'admin.role-requests.manage', component: AdminRoleRequestsPage },
   { path: '/admin/jobs', label: 'Nguồn dữ liệu & job', capability: 'admin.jobs.read', component: AdminJobsPage },
   { path: '/admin/notifications', label: 'Nhật ký thông báo', capability: 'admin.notifications.read', component: AdminNotificationsPage },
   { path: '/admin/ops-events', label: 'Sự kiện vận hành', capability: 'admin.ops-events.read', component: AdminOpsEventsPage },
@@ -64,21 +65,24 @@ export function App() {
     if (user && !user.must_change_password && ['/login', '/forgot-password', '/register'].includes(pathname)) navigate(user.role === 'admin' ? '/admin' : '/overview');
   }, [user, pathname]);
 
+  if (LEGAL_DOCS[pathname]) return <LegalPage path={pathname} />;
+
   if (loading) {
     return <main className="startup-state" aria-live="polite">Đang tải StockSense VN…</main>;
   }
 
   // Links from emails must work even when this browser is already signed in to another account;
   // otherwise the token would be dropped by the redirect above.
-  if (pathname === '/verify-email') return <VerifyEmailPage />;
-  if (pathname === '/reset-password') return <ResetPasswordPage />;
+  if (pathname === '/verify-email') return <Landing><VerifyEmailPage /></Landing>;
+  if (pathname === '/reset-password') return <Landing><ResetPasswordPage /></Landing>;
 
+  // Signed out: "/" is the landing page; every other address opens it with the matching form on top.
   if (!user) {
-    if (pathname === '/forgot-password') return <ForgotPasswordPage />;
-    if (pathname === '/reset-password') return <ResetPasswordPage />;
-    if (pathname === '/register') return <RegisterPage />;
-    if (pathname === '/verify-email') return <VerifyEmailPage />;
-    return <LoginPage />;
+    const form = pathname === '/' ? null
+      : pathname === '/forgot-password' ? <ForgotPasswordPage />
+        : pathname === '/register' ? <RegisterPage />
+          : <LoginPage />;
+    return <Landing>{form}</Landing>;
   }
 
   if (user.must_change_password) return <ChangePasswordPage mandatory />;

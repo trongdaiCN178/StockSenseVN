@@ -1,6 +1,6 @@
 # StockSense VN (IDSS)
 
-Hệ thống hỗ trợ quyết định đầu tư cổ phiếu (Investment Decision Support System) cho thị trường Việt Nam: xem tín hiệu dự báo T+2/T+5, theo dõi watchlist và cảnh báo, sàng lọc cổ phiếu, tự lập Trade Plan, ghi Portfolio và Journal, xuất báo cáo PDF, nhận thông báo qua email/Telegram.
+Hệ thống hỗ trợ quyết định đầu tư cổ phiếu (Investment Decision Support System) cho thị trường Việt Nam: xem dải giá dự báo và mức biến động T+2/T+5, theo dõi watchlist và cảnh báo, sàng lọc cổ phiếu, tự lập Trade Plan, ghi Portfolio và Journal, xuất báo cáo PDF, nhận thông báo qua email/Telegram.
 
 > Dự báo, tín hiệu, Trade Plan và nội dung Chat chỉ mang tính tham khảo, **không phải tư vấn đầu tư**. Hệ thống không đặt lệnh giao dịch.
 
@@ -14,7 +14,7 @@ Hiện trạng: các chức năng không phụ thuộc mô hình AI đã chạy 
 | API | Node.js 22, Fastify 5, pg, pdfkit, nodemailer (`apps/api`) |
 | Worker | Node.js: đồng bộ giá SSI, tin tức, cảnh báo, gửi thông báo, pipeline hằng ngày (`apps/worker`) |
 | Thư viện dùng chung | Vai trò và quyền, chính sách mật khẩu, tính R:R và khối lượng (`packages/core`) |
-| CSDL | PostgreSQL 17 qua Docker Compose; migration ở `db/migrations` (001–023) |
+| CSDL | PostgreSQL 17 qua Docker Compose; migration ở `db/migrations`|
 
 ```text
 apps/api        REST API /api/v1
@@ -39,7 +39,8 @@ cp .env.example .env                                   # PowerShell: Copy-Item .
 cp apps/web/.env.real.example apps/web/.env.local      # web gọi API thật
 docker compose up -d db
 npm run db:migrate
-npm run db:seed:demo
+# Database dev mặc định tên `stocksense` (trùng tên database live), nên phải cho phép rõ ràng; tự chọn mật khẩu demo.
+SEED_DEMO_ALLOW_DB=stocksense SEED_DEMO_PASSWORD='<mật khẩu demo>' npm run db:seed:demo
 ```
 
 `db:seed:demo` nạp 30 mã theo dõi, dự báo mẫu và 4 tài khoản demo. 15 mã HOSE do nhóm mô hình chốt (FPT, VNM, STB, ACB, SSI, VIC, HPG, VCB, MSN, MBB, GAS, MWG, VPB, VRE, TCB) có dự báo và trang chi tiết; 15 mã còn lại (BID, CTG, HDB, VHM, PLX, SAB, VJC, GVR, DGC, PNJ, REE, KDH trên HOSE; SHS, PVS, IDC trên HNX) chỉ hiện giá trên Tổng quan, Bảng giá, Screener và tìm kiếm (`symbols.analysis_enabled = false`); bấm vào sẽ báo "Hệ thống chưa hỗ trợ phân tích sâu mã này". Rổ VN30/VN100/HNX30 dùng cho bộ lọc nhóm là danh sách cố định trong bảng `index_memberships` (migration 023). Chạy lại lệnh này sẽ đặt lại mật khẩu và mở khóa các tài khoản demo; dùng `node --env-file=.env db/seed-demo.js --market-only` để chỉ cập nhật danh sách mã và dữ liệu mẫu mà không đụng tới tài khoản. Lệnh này không ghi đè giá thật từ SSI và tắt các mã không thuộc danh sách.
@@ -87,14 +88,7 @@ Worker (container `worker`, hoặc `npm run worker:admin-jobs:watch` nếu khôn
 
 ## Tài khoản
 
-Tài khoản demo (do `db:seed:demo` tạo, mật khẩu theo mẫu `{vai trò}12345678`):
-
-| Email | Vai trò | Mật khẩu |
-| --- | --- | --- |
-| `retail@stocksense.vn` | Nhà đầu tư cá nhân | `retail12345678` |
-| `trader@stocksense.vn` | Trader | `trader12345678` |
-| `analyst@stocksense.vn` | Analyst | `analyst12345678` |
-| `admin@stocksense.vn` | Admin | `admin12345678` |
+Tài khoản demo do `db:seed:demo` tạo (`retail@`, `trader@`, `analyst@`, `admin@stocksense.vn`); mật khẩu chung lấy từ biến `SEED_DEMO_PASSWORD` (bắt buộc). Seed chỉ chạy trên database tên kết thúc `_staging` hoặc `_test`; database khác cần `SEED_DEMO_ALLOW_DB=<tên database>`. Chỉ dùng cho máy dev, không chạy seed trên bản công khai (seed đặt lại mật khẩu về mặc định).
 
 Cách có tài khoản khác:
 
@@ -135,6 +129,13 @@ Bật quên mật khẩu: `PASSWORD_RESET_ENABLED=true` và `VITE_PASSWORD_RESET
 | `REPORT_FONT_PATH` | Bắt buộc để xuất PDF tiếng Việt: `apps/api/assets/fonts/NotoSans-Regular.ttf` (thiếu thì API trả 503 `REPORT_FONT_NOT_CONFIGURED`) |
 | `COOKIE_SECURE` | Đặt `true` khi chạy sau HTTPS |
 | `HISTORY_CSV_EXPORT_ENABLED`, `VITE_HISTORY_CSV_EXPORT_ENABLED` | Bật xuất CSV lịch sử giá cho Analyst |
+| `VITE_UI_THEME`, `VITE_NON_MODEL_CHART` | Giao diện focus, mã ngoài mô hình vẫn mở được trang biểu đồ đầy đủ |
+
+## Tên miền production
+
+Tên miền: **stocksense.id.vn**, chạy ngay trên máy này qua Cloudflare Tunnel (không mở cổng router). Chuỗi: người dùng → Cloudflare (HTTPS) → `cloudflared` → Caddy `127.0.0.1:8089` ([deploy/Caddyfile](deploy/Caddyfile): phục vụ `apps/web/dist`, proxy `/api` sang `127.0.0.1:3100`) → API. Dịch vụ `systemd --user`: `stocksense-caddy`, `stocksense-cloudflared` (file mẫu trong [deploy/](deploy/), cấu hình tunnel ở `cloudflared-config.yml`). Các giá trị `.env` production nằm cuối [.env.example](.env.example). Sau mỗi lần sửa web: `vite build`, Caddy tự phục vụ bản mới. Trước khi mở công khai: đổi mật khẩu hoặc xoá các tài khoản demo trong DB (`*@stocksense.vn`).
+
+Sao lưu DB: cron chạy [deploy/backup-db.sh](deploy/backup-db.sh) lúc 02:30 mỗi đêm, giữ 14 bản trong `~/backups/stocksense-daily/` (log ở `backup.log` cùng thư mục). Khôi phục: `pg_restore --clean --if-exists -d "$DATABASE_URL" <file.dump>`.
 
 Không đưa tệp `.env` lên kho mã.
 
@@ -163,6 +164,7 @@ Admin không đọc được Portfolio, Trade Plan, Journal của người dùng
 npm test            # vitest cho packages/core, API và worker
 npm run build:web   # kiểm tra build giao diện
 cd mobile && npm run check:bundle   # đóng gói app mobile cho Android và iOS
+bash ci/verify.sh doctor && bash ci/verify.sh run chat-rules   # luồng thật trên PostgreSQL tạm, xem docs/verification/README.md
 ```
 
 ## Chế độ không cần CSDL

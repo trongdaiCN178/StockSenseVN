@@ -1,0 +1,52 @@
+{
+  "id": "no-advice-policy",
+  "version": 1,
+  "category": "policy",
+  "title": "Vì sao trợ lý không khuyến nghị mua/bán",
+  "status": "draft",
+  "visibility": "public",
+  "aliases": [
+    "khong khuyen nghi",
+    "khong tu van dau tu",
+    "vi sao khong tu van",
+    "tro ly khong tra loi nen mua",
+    "chinh sach tu van"
+  ],
+  "example_questions": [
+    "Vì sao bạn không trả lời nên mua hay bán?",
+    "Trợ lý có tư vấn đầu tư không?"
+  ],
+  "definition": null,
+  "implementation_definition": "Chat chặn bằng luật mọi yêu cầu đặt lệnh, lời khuyên mua hay bán, giá kỳ vọng cho một mã hay tư vấn cá nhân, Câu có kèm phần tra cứu dữ liệu thì phần tra cứu vẫn được trả lời bằng mẫu cố định và phần xin tư vấn bị từ chối ở câu cuối. Câu trả lời chứa cụm từ bị cấm được thay bằng câu từ chối.",
+  "formula": null,
+  "parameters": [],
+  "unit": null,
+  "interpretation": null,
+  "limitations": [],
+  "not_equivalent_to": [],
+  "answer_short": "Trợ lý StockSense chỉ trả lời về dữ liệu và cách đọc các chỉ số trên web; nó không đưa lệnh, lời khuyên mua hay bán, giá kỳ vọng cho một mã hay tư vấn đầu tư cá nhân. Câu hỏi vừa tra cứu vừa xin tư vấn thì phần dữ liệu vẫn được trả lời, phần xin tư vấn bị từ chối. Mọi thông tin chỉ mang tính tham khảo.",
+  "answer_detail": null,
+  "sources": [
+    {
+      "type": "repo",
+      "title": "Luật chặn",
+      "ref": "apps/api/src/chat/assistant.js#ORDER_PATTERNS,OUTPUT_BLOCKLIST,REFUSAL",
+      "revision": "89fdfe3",
+      "section": null,
+      "checked_at": "2026-12-04"
+    },
+    {
+      "type": "spec",
+      "title": "Đặc tả chat bản sửa, mục 3",
+      "ref": "docs/superpowers/specs/2026-11-30-stocksense-chat-grounded-revision.md",
+      "revision": "89fdfe3",
+      "section": "3",
+      "checked_at": "2026-12-04"
+    }
+  ],
+  "related_ids": [],
+  "required_runtime_fields": [],
+  "effective_from": "2026-12-04",
+  "review_after": "2027-03-01",
+  "unresolved": []
+}

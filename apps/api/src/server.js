@@ -7,7 +7,7 @@ import rateLimit from '@fastify/rate-limit';
 import { randomUUID, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { ROLE_CAPABILITIES, ROLES } from '@stocksense/core/access';
 import { isStrongPassword, PASSWORD_POLICY_TEXT } from '@stocksense/core/password';
-import { databaseEnabled, pool } from './db/pool.js';
+import { databaseEnabled, marketReadPool, pool } from './db/pool.js';
 import { createPostgresAuthRepository } from './auth/postgres-repository.js';
 import { createPasswordResetRepository } from './auth/password-reset-repository.js';
 import { createRegistrationRepository } from './auth/registration-repository.js';
@@ -22,14 +22,27 @@ import { createInvestmentProfileRepository, validateInvestmentProfile } from './
 import { createAccountRepository } from './profile/account-repository.js';
 import { createChatRepository, validateChatSession } from './chat/repository.js';
 import { createChatAssistant } from './chat/assistant.js';
+import { knowledgeMode } from './knowledge/index.js';
+import { createChatQuota } from './chat/quota.js';
+import { handleChatMessage } from './chat/send.js';
+import { createPlannerClient, withFallback } from './chat/planner/client.js';
+import { createWriter } from './chat/writer/writer.js';
+import { createAgent } from './chat/agent/agent.js';
 import { createNotificationPreferencesRepository, createNotificationChannelsRepository, validateNotificationPreferences, hashVerificationCode } from './notifications/repository.js';
-import { emailProviderConfigured, telegramProviderConfigured, sendVerificationEmail, sendPasswordResetEmail, sendRegistrationVerificationEmail, sendAccountAlreadyExistsEmail, sendTestEmail, sendTelegramMessage } from './notifications/providers.js';
+import { emailProviderConfigured, telegramProviderConfigured, sendVerificationEmail, sendLoginCodeEmail, sendPasswordResetEmail, sendRegistrationVerificationEmail, sendAccountAlreadyExistsEmail, sendTestEmail, sendTelegramMessage } from './notifications/providers.js';
 import { ApiError } from './errors.js';
+import { startMonitor } from './monitoring.js';
+import { openEventStream } from './sse.js';
 import { createFixtureMarketRepository, createPostgresMarketRepository, PRICE_RANGES } from './market/repository.js';
 import { parseRange } from './market/nlp-news.js';
 import { createNewsHub, startNewsListener } from './market/news-hub.js';
-import { startLiveBoard } from './market/live-board.js';
+import { externalSymbolDetail, startLiveBoard } from './market/live-board.js';
+import { createDnseChart, INTRADAY_RESOLUTIONS, SYMBOL_PATTERN } from './market/dnse-chart.js';
+import { createTtlCache } from './market/ttl-cache.js';
+import { createCommodities } from './market/commodities.js';
 import { startPriceCatchup } from './market/price-catchup.js';
+import { applyForecastState, bandCutoff, bandSnapshot, planContext, priceBands } from './market/session-band.js';
+import { habitStats, HABIT_MIN_PLANS, vnDate } from '@stocksense/core/settlement';
 import { createPdfReport, formatReportValue } from './reports/pdf.js';
 
 if (process.env.NODE_ENV === 'production') {
@@ -45,17 +58,45 @@ function formatRetryAfterVi(ttlMs) {
   return `${hours} giờ`;
 }
 
-const app = Fastify({ logger: true, genReqId: () => randomUUID() });
+// The web proxy on this machine sends X-Forwarded-For, so request.ip (rate limits, registration quota) is the
+// real client. Only loopback is trusted: a client cannot pick its own address with that header.
+const app = Fastify({ logger: true, genReqId: () => randomUUID(), trustProxy: '127.0.0.1' });
+// One `monitor` line a minute (memory, event loop, bytes in/out, 401/403/429 by IP); a warning when something needs a look.
+// MONITOR_EGRESS_WARN_MB: outbound MB per minute that counts as too much for the uplink (unset: no egress alert).
+const monitor = startMonitor({ server: app.server, logger: app.log, egressWarnMb: Number(process.env.MONITOR_EGRESS_WARN_MB) || null });
+app.addHook('onResponse', async (request, reply) => monitor.recordResponse(request, reply));
 const market = databaseEnabled ? createPostgresMarketRepository(pool) : createFixtureMarketRepository();
 // Electronic board from SSI iBoard (all listed stocks + index cards). LIVE_BOARD_INTERVAL_MS=0 turns polling off.
 // Today's quotes also overlay the tracked-symbol board so summary breadth and chat see them; fixture mode keeps
 // demo prices, which have no real previous session to anchor quotes to.
 const liveBoardInterval = Number(process.env.LIVE_BOARD_INTERVAL_MS ?? 3000);
 const liveBoard = liveBoardInterval > 0 ? startLiveBoard({ intervalMs: liveBoardInterval, logger: app.log }) : null;
+// The end-of-day board (several LATERAL joins) and the status are read by every page at once (shell, overview,
+// summary, price board): keep them a few seconds. The SSI overlay below still runs on every call.
+if (databaseEnabled) {
+  const marketCache = createTtlCache({ maxEntries: 4 });
+  for (const [name, ttl] of [['board', 10_000], ['status', 30_000]]) {
+    const load = market[name].bind(market);
+    market[name] = () => marketCache.get(name, load, ttl);
+  }
+}
 if (liveBoard && databaseEnabled) {
-  const eodBoard = market.board.bind(market);
+  const eodBoard = market.board;
   market.board = async () => liveBoard.merge(await eodBoard());
 }
+// DNSE candles: intraday chart of any symbol, and daily bars of listed stocks the database does not track.
+// DNSE_CHART_ENABLED=false turns both off (symbol pages then only cover database symbols, as before).
+const dnseChart = process.env.DNSE_CHART_ENABLED === 'false' ? null : createDnseChart();
+const commodities = createCommodities();
+const externalQuote = (symbol) => (dnseChart && SYMBOL_PATTERN.test(symbol) ? liveBoard?.quote(symbol) ?? null : null);
+// NV1 / NV2 (plan.md round 4): forecast bands next to the live price, session pulse, settlement calendar, plan vs band.
+// NV_SESSION_BAND=off turns the new endpoints off and plans are saved without a band snapshot (behaviour before 2026-11-25).
+const NV_SESSION_BAND = process.env.NV_SESSION_BAND !== 'off';
+const settlementDaysEnv = Number(process.env.SETTLEMENT_DAYS ?? 2);
+const SETTLEMENT_DAYS = Number.isInteger(settlementDaysEnv) && settlementDaysEnv >= 1 && settlementDaysEnv <= 5 ? settlementDaysEnv : 2;
+// BR-M15-05: symbols whose 20-session average turnover is below this (VND) get no pulse level.
+const minAdvEnv = Number(process.env.PULSE_MIN_ADV20_VALUE ?? 10_000_000_000);
+const PULSE_MIN_ADV20_VALUE = Number.isFinite(minAdvEnv) && minAdvEnv >= 0 ? minAdvEnv : 10_000_000_000;
 const postgresAuth = databaseEnabled ? createPostgresAuthRepository(pool) : null;
 const passwordResets = databaseEnabled ? createPasswordResetRepository(pool) : null;
 const registration = databaseEnabled ? createRegistrationRepository(pool) : null;
@@ -69,31 +110,105 @@ const journal = databaseEnabled ? createJournalRepository(pool) : null;
 const investmentProfiles = databaseEnabled ? createInvestmentProfileRepository(pool) : null;
 const account = databaseEnabled ? createAccountRepository(pool) : null;
 const chat = databaseEnabled ? createChatRepository(pool) : null;
-const chatAssistant = createChatAssistant({ market, portfolios, plans, journal, watchlist: personalMarketTools });
+const chatQuota = databaseEnabled ? createChatQuota(pool) : null;
+// CHAT_FAQ_DRAFTS=on (staging only) also serves FAQ and knowledge entries nobody has approved yet, labelled as drafts.
+const stagingDatabase = (() => { try { return new URL(process.env.DATABASE_URL).pathname.endsWith('_staging'); } catch { return false; } })();
+// Serving mode of the knowledge store (docs/knowledge/README.md §Chế độ phục vụ): approved_only unless the start command
+// says CHAT_KNOWLEDGE_POLICY=legacy (rollback); a draft preview also needs STOCKSENSE_ENV=staging and a _staging database.
+const knowledgeServing = knowledgeMode(process.env);
+// The URLs can be renamed: the databases both pools really reach are checked once connected (chat reads market data
+// through the second one).
+for (const checked of knowledgeServing.allowDrafts ? [pool, marketReadPool].filter(Boolean) : []) {
+  checked.query('SELECT current_database() AS name').then(({ rows }) => {
+    if (!rows[0].name.endsWith('_staging')) { app.log.fatal('draft preview refused: a connected database is not a _staging database'); process.exit(1); }
+  }).catch(() => { app.log.fatal('draft preview refused: database name could not be checked'); process.exit(1); });
+}
+const chatMarket = marketReadPool ? createPostgresMarketRepository(marketReadPool) : market;
+// Phase 2a (spec 2026-11-30-chat-llm-planner-design §8): Bonsai plans the query in shadow or primary mode.
+// Outside a _staging database it also needs CHAT_PLANNER_LIVE=1: the owner opened it to customers on 2026-12-01
+// before the locked set, LM Studio auth and the load test (spec §10–11) were done.
+const plannerMode = process.env.CHAT_PLANNER || 'off';
+if (!['off', 'shadow', 'primary'].includes(plannerMode)) throw new Error(`CHAT_PLANNER must be off, shadow or primary (got ${plannerMode})`);
+if (plannerMode !== 'off' && process.env.CHAT_PLANNER_LIVE !== '1'
+  && !stagingDatabase) {
+  throw new Error('CHAT_PLANNER=shadow|primary outside a _staging database needs CHAT_PLANNER_LIVE=1: real questions go to LM Studio.');
+}
+// Chat agent (spec 2026-12-07-chat-agent-tool-calling-design §8): CHAT_AGENT=off|staging|on, off by default. staging runs
+// only on a _staging database; on outside one needs CHAT_AGENT_LIVE=1. While on, the writer is not used; the planner (if
+// on) and the rules answer when the agent fails. Rollback: CHAT_AGENT=off and restart.
+const agentMode = process.env.CHAT_AGENT || 'off';
+if (!['off', 'staging', 'on'].includes(agentMode)) throw new Error(`CHAT_AGENT must be off, staging or on (got ${agentMode})`);
+if (agentMode === 'staging' && !stagingDatabase) throw new Error('CHAT_AGENT=staging runs only on a _staging database.');
+if (agentMode === 'on' && !stagingDatabase && process.env.CHAT_AGENT_LIVE !== '1') {
+  throw new Error('CHAT_AGENT=on outside a _staging database needs CHAT_AGENT_LIVE=1: customers get model-written answers.');
+}
+const plannerModel = process.env.LMSTUDIO_MODEL || 'qwen/qwen3.5-9b';
+// LM Studio only reads the question (the planner). With OLLAMA_API_KEY set, Ollama Cloud writes every answer (the agent and
+// the writer): customers' questions then leave the server for ollama.com. Without the key LM Studio writes, as before.
+// CHAT_OLLAMA_FALLBACK=on: a plan LM Studio cannot make (too long, a limit hit, a failed or refused plan) comes from Ollama.
+const ollamaFallback = process.env.CHAT_OLLAMA_FALLBACK === 'on';
+if (ollamaFallback && !process.env.OLLAMA_API_KEY) throw new Error('CHAT_OLLAMA_FALLBACK=on needs OLLAMA_API_KEY.');
+const lmStudio = plannerMode === 'off' && agentMode === 'off' ? null
+  : createPlannerClient({ baseUrl: process.env.LMSTUDIO_URL || 'http://127.0.0.1:1883', model: plannerModel, apiKey: process.env.LMSTUDIO_API_KEY || null,
+    budgetMs: Number(process.env.CHAT_LLM_BUDGET_MS) || 6000 });
+const ollamaModel = process.env.OLLAMA_MODEL || 'glm-5.3-flash';
+const ollama = process.env.OLLAMA_API_KEY
+  ? createPlannerClient({ baseUrl: 'https://ollama.com', model: ollamaModel, apiKey: process.env.OLLAMA_API_KEY, budgetMs: Number(process.env.CHAT_OLLAMA_BUDGET_MS) || 15000 }) : null;
+const llmClient = lmStudio && ollama && ollamaFallback
+  ? withFallback(lmStudio, ollama, { model: ollamaModel, longChars: Number(process.env.CHAT_OLLAMA_LONG_CHARS) || 500,
+    onFallback: (why) => app.log.info({ chatLlmFallback: why }, 'chat llm fallback to ollama') })
+  : lmStudio;
+const writerClient = ollama ?? llmClient;
+const writerModel = ollama ? ollamaModel : plannerModel;
+const planner = plannerMode === 'off' ? null : { mode: plannerMode, model: plannerModel, client: llmClient };
+const agent = agentMode === 'off' ? null
+  : { model: writerModel, ...createAgent({ client: writerClient, budgetMs: Number(process.env.CHAT_AGENT_BUDGET_MS) || 15000, ...(ollama && { callTokens: 600 }) }) };
+// Phase 2 writer (spec 2026-12-05-chat-writer-decisions §5.5): CHAT_WRITER=off|staging|on, off by default. staging runs only on a
+// _staging database; on outside one needs CHAT_WRITER_LIVE=1 (the owner grades sets A/B/C first). It reads the planner's
+// plan; it writes with Ollama when OLLAMA_API_KEY is set. Rollback: CHAT_WRITER=off and restart.
+const writerMode = process.env.CHAT_WRITER || 'off';
+if (!['off', 'staging', 'on'].includes(writerMode)) throw new Error(`CHAT_WRITER must be off, staging or on (got ${writerMode})`);
+if (writerMode !== 'off' && plannerMode !== 'primary') throw new Error('CHAT_WRITER needs CHAT_PLANNER=primary: the writer reads the plan.');
+if (writerMode === 'staging' && !stagingDatabase) throw new Error('CHAT_WRITER=staging runs only on a _staging database.');
+if (writerMode === 'on' && !stagingDatabase && process.env.CHAT_WRITER_LIVE !== '1') {
+  throw new Error('CHAT_WRITER=on outside a _staging database needs CHAT_WRITER_LIVE=1: customers get model-written answers.');
+}
+// Also with the agent on: when the agent fails, the rules route asks the writer before "no data".
+const writer = writerMode === 'off' ? null
+  : { model: writerModel, ...createWriter({ client: writerClient, budgetMs: Number(process.env.CHAT_WRITER_BUDGET_MS) || 15000 }) };
+if (ollama && (agent || writer)) app.log.info({ chatWriter: ollamaModel }, 'chat answers written by ollama; lm studio plans only');
+// Trade Plan calculator in chat (spec 2026-12-10-chat-plan-calculator-design): off by default; needs the agent. Off: a plan
+// request gets the forecast data and the plan refusal, as before. Rollback: CHAT_PLAN_CALC=off and restart.
+const planCalcMode = process.env.CHAT_PLAN_CALC || 'off';
+if (!['off', 'on'].includes(planCalcMode)) throw new Error(`CHAT_PLAN_CALC must be off or on (got ${planCalcMode})`);
+if (planCalcMode === 'on' && !agent) throw new Error('CHAT_PLAN_CALC=on needs CHAT_AGENT on: the calculator is an agent tool.');
+const chatAssistant = createChatAssistant({ planCalc: planCalcMode === 'on', market: chatMarket, portfolios, plans, journal, watchlist: personalMarketTools, faqDrafts: knowledgeServing.allowDrafts, knowledgePolicy: knowledgeServing.policy,
+  adapterTimeoutMs: Number(process.env.CHAT_ADAPTER_TIMEOUT_MS) || 2000, planner, writer, agent, plannerLog: (entry) => app.log.info({ chatPlanner: entry }, 'chat planner'),
+  // Metadata only (request id, route, status, entry ids@versions, latency, reason): never the question or the answer.
+  knowledgeLog: (entry) => app.log.info({ chatKnowledge: entry }, 'chat knowledge') });
+// LOGIN_OTP=on: a correct password mails a 6-digit code and only the code opens a session (owner request 2026-12-11).
+const loginOtpMode = process.env.LOGIN_OTP || 'off';
+if (!['off', 'on'].includes(loginOtpMode)) throw new Error(`LOGIN_OTP must be off or on (got ${loginOtpMode})`);
+if (loginOtpMode === 'on' && (!postgresAuth || !emailProviderConfigured())) throw new Error('LOGIN_OTP=on needs DATABASE_URL and SMTP_* set: the code is stored in PostgreSQL and sent by email.');
 const notificationPreferences = databaseEnabled ? createNotificationPreferencesRepository(pool) : null;
 const notificationChannels = databaseEnabled ? createNotificationChannelsRepository(pool) : null;
 const sessions = new Map();
 const sessionCookie = 'stocksense_session';
 const demoAccounts = new Map([
-  ['retail@stocksense.vn', ROLES.RETAIL],
-  ['trader@stocksense.vn', ROLES.TRADER],
-  ['analyst@stocksense.vn', ROLES.ANALYST],
+  ['investor@stocksense.vn', ROLES.INVESTOR],
   ['admin@stocksense.vn', ROLES.ADMIN],
 ]);
 const demoPasswords = new Map([...demoAccounts.entries()].map(([email, role]) => [email, `${role}12345678`]));
 const demoMustChangePassword = new Map();
 
 await app.register(cookie);
-// gzip/brotli for JSON over mobile networks (5 years of daily bars: about 250 KB raw, about 50 KB compressed).
-// Small bodies are sent as-is; PDFs and other binary types are skipped by their MIME type.
 await app.register(compress, { global: true, threshold: 1024, encodings: ['br', 'gzip', 'deflate'] });
 await app.register(helmet, { global: true });
 await app.register(cors, {
   origin: process.env.PUBLIC_APP_URL || 'http://localhost:5173',
   credentials: true,
 });
-// Runs after the session hook so signed-in users get their own bucket instead of sharing one per IP
-// (classrooms and offices behind NAT); anonymous traffic is still limited per IP.
+
 await app.register(rateLimit, {
   global: true,
   hook: 'preHandler',
@@ -111,7 +226,7 @@ await app.register(rateLimit, {
 app.decorateRequest('user', null);
 app.decorateRequest('sessionToken', null);
 app.decorateRequest('authMethod', null);
-// Mobile (SDD §8.3) sends the same session token as "Authorization: Bearer <token>".
+
 function bearerToken(request) {
   const header = request.headers.authorization;
   if (typeof header !== 'string') return null;
@@ -120,7 +235,6 @@ function bearerToken(request) {
 }
 const mustChangeAllowedRoutes = new Set(['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth/change-password', '/api/v1/me']);
 app.addHook('onRequest', async (request) => {
-  // The cookie wins when both are present; Bearer is only read when there is no cookie.
   const cookieToken = request.cookies[sessionCookie];
   const sessionId = cookieToken || bearerToken(request);
   request.sessionToken = sessionId ?? null;
@@ -155,18 +269,24 @@ function clearSessionCookie(reply) {
   reply.clearCookie(sessionCookie, { path: '/api/v1', httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === 'true' });
 }
 
+async function unauthenticated(request, reply) {
+  clearSessionCookie(reply);
+  if (await postgresAuth?.replacedByNewLogin(request.sessionToken)) {
+    return fail(reply, request, 401, 'SESSION_REPLACED', 'Bạn đã bị đăng xuất vì tài khoản vừa đăng nhập trên một trình duyệt khác. Mỗi tài khoản chỉ dùng được trên 1 máy tính và 1 điện thoại cùng lúc.');
+  }
+  return fail(reply, request, 401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+}
+
 async function requireSession(request, reply) {
   if (!request.user) {
-    clearSessionCookie(reply);
-    return fail(reply, request, 401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+    return unauthenticated(request, reply);
   }
 }
 
 function requireCapability(capability) {
   return async (request, reply) => {
     if (!request.user) {
-      clearSessionCookie(reply);
-      return fail(reply, request, 401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+      return unauthenticated(request, reply);
     }
     if (!ROLE_CAPABILITIES[request.user.role]?.includes(capability)) {
       return fail(reply, request, 403, 'FORBIDDEN', 'Tài khoản không có quyền truy cập chức năng này.');
@@ -213,6 +333,9 @@ async function requirePortfolioStore(request, reply) {
 }
 async function requirePlansStore(request, reply) {
   if (!plans) return fail(reply, request, 503, 'PLANS_STORE_UNAVAILABLE', 'Trade plans require PostgreSQL.');
+}
+async function requireSessionBand(request, reply) {
+  if (!NV_SESSION_BAND) return fail(reply, request, 404, 'FEATURE_DISABLED', 'Chức năng dải theo phiên / lịch thanh toán đang tắt.');
 }
 async function requireJournalStore(request, reply) {
   if (!journal) return fail(reply, request, 503, 'JOURNAL_STORE_UNAVAILABLE', 'Journal requires PostgreSQL.');
@@ -265,7 +388,7 @@ app.post('/api/v1/auth/forgot-password', {
 }, async (request, reply) => {
   const email = request.body?.email;
   if (typeof email !== 'string' || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email.trim())) {
-    return fail(reply, request, 422, 'VALIDATION_ERROR', 'Vui lòng nhập địa chỉ email hợp lệ.');
+    return fail(reply, request, 422, 'VALIDATION_ERROR', 'Nhập địa chỉ email hợp lệ.');
   }
   const appUrl = getPasswordResetAppUrl();
   if (!appUrl || !emailProviderConfigured()) return fail(reply, request, 503, 'PASSWORD_RESET_UNAVAILABLE', 'Chức năng đặt lại mật khẩu chưa được cấu hình.');
@@ -395,9 +518,21 @@ app.post('/api/v1/auth/login', {
   const normalizedEmail = email.trim().toLowerCase();
   let login;
   if (postgresAuth) {
-    login = await postgresAuth.login(normalizedEmail, password);
+    login = loginOtpMode === 'on' ? await postgresAuth.verifyCredentials(normalizedEmail, password) : await postgresAuth.login(normalizedEmail, password, deviceType(request, client));
     if (login?.emailUnverified) {
       return fail(reply, request, 403, 'EMAIL_NOT_VERIFIED', 'Vui lòng xác thực email trước khi đăng nhập. Kiểm tra hộp thư hoặc yêu cầu gửi lại email xác thực.');
+    }
+    if (login?.userId) {
+      const code = String(randomInt(100000, 1000000));
+      const challengeId = await postgresAuth.startLoginChallenge(login.userId, hashVerificationCode(code));
+      try { await sendLoginCodeEmail(login.email, code); }
+      catch (error) {
+        await postgresAuth.cancelLoginChallenge(challengeId).catch(() => {});
+        request.log.error({ err: error, user_id: login.userId }, 'Login code email delivery failed.');
+        return fail(reply, request, 503, 'LOGIN_CODE_UNAVAILABLE', 'Chưa gửi được mã đăng nhập tới email. Vui lòng thử lại sau.');
+      }
+      reply.code(202).header('Cache-Control', 'no-store');
+      return envelope({ otp_required: true, challenge_id: challengeId, expires_in: 600 });
     }
   } else {
     const role = demoAccounts.get(normalizedEmail);
@@ -409,7 +544,29 @@ app.post('/api/v1/auth/login', {
     }
   }
   if (!login) return fail(reply, request, 401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
+  return sendSession(reply, client, login);
+});
 
+app.post('/api/v1/auth/login/verify', {
+  config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+}, async (request, reply) => {
+  const { challenge_id: challengeId, code, client = 'web' } = request.body ?? {};
+  if (loginOtpMode !== 'on') return fail(reply, request, 404, 'NOT_FOUND', 'Không cần mã đăng nhập.');
+  if ((client !== 'web' && client !== 'mobile') || typeof challengeId !== 'string' ||
+      !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(challengeId) || typeof code !== 'string' || !/^\d{6}$/.test(code.trim())) {
+    return fail(reply, request, 422, 'VALIDATION_ERROR', 'Mã đăng nhập gồm 6 chữ số.');
+  }
+  const login = await postgresAuth.completeLoginChallenge(challengeId, hashVerificationCode(code.trim()), deviceType(request, client));
+  if (!login) return fail(reply, request, 401, 'LOGIN_CODE_INVALID', 'Mã không đúng hoặc đã hết hạn. Nhập lại mã, hoặc đăng nhập lại để nhận mã mới.');
+  return sendSession(reply, client, login);
+});
+
+// shortcut: the User-Agent decides, so an iPad (it says Macintosh) or a phone asking for the desktop site counts as a computer.
+function deviceType(request, client) {
+  return client === 'mobile' || /Mobi|Android/i.test(request.headers['user-agent'] ?? '') ? 'phone' : 'desktop';
+}
+
+function sendSession(reply, client, login) {
   reply.header('Cache-Control', 'no-store');
   if (client === 'mobile') {
     // Mobile keeps the token in Keychain/Keystore and sends it as Bearer; no cookie is set.
@@ -420,7 +577,7 @@ app.post('/api/v1/auth/login', {
     maxAge: login.maxAgeSeconds,
   });
   return envelope({ user: login.user });
-});
+}
 
 app.post('/api/v1/auth/logout', { preHandler: requireSession }, async (request, reply) => {
   if (postgresAuth) await postgresAuth.revokeToken(request.sessionToken);
@@ -455,25 +612,6 @@ app.post('/api/v1/auth/change-password', { preHandler: requireSession }, async (
 
 app.get('/api/v1/me', { preHandler: requireSession }, async (request) => envelope({ user: request.user }));
 
-app.post('/api/v1/me/upgrade/trader', { preHandler: [requireCapability('profile.role.manage.self'), requireAccountStore] }, async (request, reply) => {
-  const result = await account.upgradeToTrader(request.user.id, request.body ?? {});
-  clearSessionCookie(reply);
-  return envelope(result);
-});
-app.post('/api/v1/me/downgrade/retail', { preHandler: [requireCapability('profile.role.manage.self'), requireAccountStore] }, async (request, reply) => {
-  const result = await account.downgradeToRetail(request.user.id);
-  clearSessionCookie(reply);
-  return envelope(result);
-});
-app.post('/api/v1/me/role-requests', {
-  config: { rateLimit: { max: 5, timeWindow: '1 minute' } },
-  preHandler: [requireCapability('profile.role.manage.self'), requireAccountStore],
-}, async (request, reply) => {
-  reply.code(201);
-  return envelope(await account.requestAnalyst(request.user.id, request.body ?? {}));
-});
-app.get('/api/v1/me/role-requests', { preHandler: [requireCapability('profile.role.manage.self'), requireAccountStore] }, async (request) =>
-  envelope(await account.listOwnRequests(request.user.id)));
 app.get('/api/v1/me/consents', { preHandler: [requireSession, requireAccountStore] }, async (request) =>
   envelope(await account.listConsents(request.user.id)));
 app.delete('/api/v1/me', { preHandler: [requireSession, requireAccountStore] }, async (request, reply) => {
@@ -544,8 +682,9 @@ app.delete('/api/v1/notify/channels/:channel', { preHandler: [requireCapability(
   if (!['email', 'telegram'].includes(channel)) throw new ApiError(422, 'VALIDATION_ERROR', 'Kênh thông báo không được hỗ trợ.');
   return envelope(await notificationChannels.unlink(request.user.id, channel));
 });
+// `llm`: whether Bonsai plans the answers (primary), so the chat page does not claim "no language model" when it does.
 app.get('/api/v1/chat/sessions', { preHandler: [requireCapability('chat.use.self'), requireChatStore] }, async (request) =>
-  envelope(await chat.listSessions(request.user.id)));
+  envelope({ ...await chat.listSessions(request.user.id), llm: plannerMode === 'primary' }));
 app.post('/api/v1/chat/sessions', { preHandler: [requireCapability('chat.use.self'), requireChatStore] }, async (request, reply) => {
   reply.code(201);
   return envelope({ session: await chat.createSession(request.user.id, validateChatSession(request.body)) });
@@ -558,14 +697,10 @@ app.get('/api/v1/chat/sessions/:sessionId/messages', { preHandler: [requireCapab
 });
 app.post('/api/v1/chat/sessions/:sessionId/messages', { preHandler: [requireCapability('chat.use.self'), requireChatStore] }, async (request, reply) => {
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(request.params.sessionId)) return fail(reply, request, 422, 'VALIDATION_ERROR', 'Invalid chat session id.');
-  const content = request.body?.content;
-  if (typeof content !== 'string' || !content.trim() || content.trim().length > 8000) return fail(reply, request, 422, 'VALIDATION_ERROR', 'Message must contain 1 to 8000 characters.');
-  await chat.assertSession(request.user.id, request.params.sessionId);
-  const question = content.trim();
-  const answer = await chatAssistant.answer({ user: request.user, question });
-  return envelope(await chat.addExchange(request.user.id, request.params.sessionId, question, answer));
+  return envelope(await handleChatMessage({ chat, quota: chatQuota, assistant: chatAssistant, user: request.user, sessionId: request.params.sessionId,
+    body: request.body, now: Date.now(), requestId: request.id, elapsed: () => Math.round(reply.elapsedTime) }));
 });
-// FR-M12-07: chat log for analysts and admins, personal content masked.
+// FR-M12-07: chat log for analysts and admins, approved metadata only (spec 2026-11-30 §10.2).
 app.get('/api/v1/admin/chat-log', { preHandler: [requireCapability('admin.chat-log.read.redacted'), requireChatStore] }, async (request, reply) => {
   const limit = Number(request.query.limit ?? 100);
   const status = request.query.status ?? '';
@@ -596,19 +731,6 @@ app.post('/api/v1/admin/users/:userId/reset-password', { preHandler: [requireCap
 });
 app.post('/api/v1/admin/users/:userId/revoke-sessions', { preHandler: [requireCapability('admin.users.manage'), requireAdminStore, validateUserId] }, async (request) => {
   return envelope(await adminUsers.revokeSessions(request.user.id, request.params.userId));
-});
-app.get('/api/v1/admin/role-requests', { preHandler: [requireCapability('admin.role-requests.manage'), requireAccountStore] }, async (request, reply) => {
-  const status = request.query.status;
-  if (status !== undefined && !['pending_review', 'approved', 'rejected'].includes(status)) {
-    return fail(reply, request, 422, 'VALIDATION_ERROR', 'status không hợp lệ.');
-  }
-  return envelope(await account.listRequestsAdmin({ status }));
-});
-app.post('/api/v1/admin/role-requests/:id/approve', { preHandler: [requireCapability('admin.role-requests.manage'), requireAccountStore, validateUuid] }, async (request) => {
-  return envelope(await account.approveRequest(request.user.id, request.params.id));
-});
-app.post('/api/v1/admin/role-requests/:id/reject', { preHandler: [requireCapability('admin.role-requests.manage'), requireAccountStore, validateUuid] }, async (request) => {
-  return envelope(await account.rejectRequest(request.user.id, request.params.id, request.body?.note));
 });
 app.get('/api/v1/admin/audit', { preHandler: [requireCapability('admin.audit.read'), requireAdminStore] }, async (request, reply) => {
   const limit = Number(request.query.limit ?? 50);
@@ -667,22 +789,22 @@ app.get('/api/v1/market/summary', { preHandler: requireCapability('market.read')
   const data = await market.summary();
   return data ? envelope(data) : dataNotReady(reply, request);
 });
+// Gold and fuel prices of the header ticker; items is empty while the source has never answered.
+app.get('/api/v1/market/commodities', { preHandler: requireCapability('market.read') }, async () => envelope(await commodities()));
 // Tracked-symbol board (with forecasts): end-of-day rows, overlaid with SSI intraday quotes during the session.
 app.get('/api/v1/market/board', { preHandler: requireCapability('symbols.read') }, async () => envelope(await market.board()));
 // Electronic board snapshot: every listed stock with 3-level bid/ask, matched trade and foreign flows, plus index cards.
 app.get('/api/v1/market/live', { preHandler: requireCapability('symbols.read') }, async () =>
-  envelope(liveBoard?.snapshot() ?? { updatedAt: null, vn30: [], indices: [], rows: [] }));
+  envelope(liveBoard?.snapshot() ?? { updatedAt: null, vn30: [], vn100: [], hnx30: [], indices: [], rows: [] }));
 // Server-Sent Events: `board` carries { updatedAt, rows (changed only), indices? } after each SSI poll.
-// ponytail: every client gets every changed row (~1.5k symbols); filter per tab server-side if bandwidth matters.
+// ponytail: every client gets every changed row (~1.5k symbols), gzipped; filter per tab server-side if bandwidth still matters.
 app.get('/api/v1/market/live/stream', { preHandler: requireCapability('symbols.read') }, (request, reply) => {
   reply.hijack();
-  const res = reply.raw;
-  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
-  res.on('error', () => {}); // a write to a half-closed socket must not crash the process; 'close' cleans up
-  res.write(': connected\n\n');
-  const unsubscribe = liveBoard?.subscribe((update) => res.write(`event: board\ndata: ${JSON.stringify(update)}\n\n`));
-  const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
-  request.raw.on('close', () => { clearInterval(ping); unsubscribe?.(); });
+  const stream = openEventStream(request.raw, reply.raw);
+  const closed = monitor.sseOpened();
+  const unsubscribe = liveBoard?.subscribe((update) => stream.write(`event: board\ndata: ${JSON.stringify(update)}\n\n`));
+  const ping = setInterval(() => stream.write(': ping\n\n'), 25_000);
+  request.raw.on('close', () => { clearInterval(ping); unsubscribe?.(); stream.close(); closed(); });
 });
 
 app.get('/api/v1/symbols', { preHandler: requireCapability('symbols.read') }, async (request, reply) => {
@@ -749,8 +871,23 @@ app.get('/api/v1/plans', { preHandler: [requireCapability('plans.manage.self'), 
 app.post('/api/v1/plans', { preHandler: [requireCapability('plans.manage.self'), requirePlansStore] }, async (request, reply) => {
   const canCalculateQuantity = ROLE_CAPABILITIES[request.user.role]?.includes('plans.calculate.quantity') ?? false;
   const plan = validatePlan(request.body, canCalculateQuantity);
+  const created = await plans.create(request.user.id, plan);
   reply.code(201);
-  return envelope(await plans.create(request.user.id, plan));
+  // UC-35 / BR-M16-06: keep the band the plan was checked against. No band (no model data) → the plan is saved without one.
+  if (!NV_SESSION_BAND) return envelope(created);
+  try {
+    const snapshot = await planBandSnapshot(plan);
+    if (snapshot) return envelope(await plans.addBandSnapshot(request.user.id, created.id, snapshot, { requireOpen: false }));
+  } catch (error) { request.log.warn({ err: error, plan: created.id }, 'band snapshot not saved'); }
+  return envelope(created);
+});
+// BR-M16-06: "cập nhật theo dải mới" adds the newest batch's band and keeps the earlier ones.
+app.post('/api/v1/plans/:id/band-snapshots', { preHandler: [requireCapability('plans.manage.self'), requirePlansStore, requireSessionBand, validateUuid] }, async (request) => {
+  const current = await plans.get(request.user.id, request.params.id);
+  if (!current) throw new ApiError(404, 'PLAN_NOT_FOUND', 'Không tìm thấy kế hoạch giao dịch.');
+  const snapshot = await planBandSnapshot(current);
+  if (!snapshot) throw new ApiError(409, 'NO_BAND', 'Chưa có dải dự báo cho mã này để cập nhật.');
+  return envelope(await plans.addBandSnapshot(request.user.id, current.id, snapshot));
 });
 app.patch('/api/v1/plans/:id', { preHandler: [requireCapability('plans.manage.self'), requirePlansStore, validateUuid] }, async (request) => {
   if (request.body && Object.hasOwn(request.body, 'status')) {
@@ -779,6 +916,13 @@ app.get('/api/v1/journal/stats', { preHandler: [requireCapability('journal.stats
   if (!['week', 'month', 'quarter'].includes(period)) throw new ApiError(422, 'VALIDATION_ERROR', 'period phải là week, month hoặc quarter.');
   const [summary, periods] = await Promise.all([journal.stats(request.user.id), journal.periodStats(request.user.id, period)]);
   return envelope({ ...summary, periods });
+});
+
+// UC-36 / BR-M16-07: habits over the user's own closed plans that carry a band snapshot; nothing below 10 plans.
+app.get('/api/v1/journal/habits', { preHandler: [requireCapability('journal.stats.read.self'), requirePlansStore, requireSessionBand] }, async (request) => {
+  const { closed, items } = await plans.habitPlans(request.user.id);
+  const stats = habitStats(items);
+  return envelope({ minPlans: HABIT_MIN_PLANS, closedPlans: closed, ...stats, items: stats.enough ? items : [] });
 });
 
 function parseJournalFilters(query) {
@@ -868,16 +1012,96 @@ app.get('/api/v1/reports/journal.pdf', { preHandler: [requireCapability('reports
 
 app.get('/api/v1/symbols/:symbol', { preHandler: requireCapability('symbols.read') }, async (request, reply) => {
   const item = await market.symbol(request.params.symbol);
-  if (!item) return fail(reply, request, 404, 'NOT_FOUND', 'Không tìm thấy mã cổ phiếu.');
-  return envelope(item);
+  // Listed stocks outside the database still open, from their SSI board row (chart from DNSE, no forecasts).
+  const quote = item ? null : externalQuote(request.params.symbol.toUpperCase());
+  if (!item && !quote) return fail(reply, request, 404, 'NOT_FOUND', 'Không tìm thấy mã cổ phiếu.');
+  return envelope(item ?? applyForecastState(externalSymbolDetail(quote), { hasRangeBatch: false, cutoff: null }));
 });
+
+// ---- NV1 / NV2 ---------------------------------------------------------------------------------------------------
+// A symbol for the settlement / plan context: database symbols carry their forecast state; other listed stocks open
+// from their SSI board row without bands.
+async function sessionSymbol(symbol) {
+  const code = String(symbol ?? '').toUpperCase();
+  if (!SYMBOL_PATTERN.test(code)) throw new ApiError(422, 'VALIDATION_ERROR', 'Mã cổ phiếu không hợp lệ.');
+  const item = await market.symbol(code);
+  const quote = liveBoard?.quote(code) ?? null;
+  if (item) return { item, quote };
+  if (quote) return { item: applyForecastState(externalSymbolDetail(quote), { hasRangeBatch: false, cutoff: null }), quote };
+  throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy mã cổ phiếu.');
+}
+const optionalPrice = (value) => (value == null || value === '' ? null : Number(value) > 0 && Number(value) < 1e12 ? Number(value) : NaN);
+const ISO_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+// UC-32: bands of every tracked symbol in VND for the board / watchlist (the live price is placed on them by the web).
+app.get('/api/v1/market/bands', { preHandler: [requireCapability('forecast.read'), requireSessionBand] }, async () => {
+  const [board, calendar] = await Promise.all([market.board(), market.calendar()]);
+  const now = Date.now();
+  const today = vnDate(now);
+  return envelope({ today, cutoff: bandCutoff(now, calendar.days), items: board.items.map((item) => ({
+    symbol: item.symbol, exchange: item.exchange, analysisEnabled: item.analysisEnabled,
+    forecastStatus: item.forecastStatus, forecastReason: item.forecastReason,
+    news: item.forecasts?.t2?.news ?? item.forecasts?.t5?.news ?? null,
+    bands: priceBands(item, { quote: liveBoard?.quote(item.symbol) ?? null, calendar, today }),
+  })) });
+});
+// UC-33: pulse profile of a symbol (σ250, β, 20-session liquidity, volume by 15-minute mark).
+app.get('/api/v1/symbols/:symbol/pulse-profile', { preHandler: [requireCapability('symbols.read'), requireSessionBand] }, async (request, reply) => {
+  const symbol = request.params.symbol.toUpperCase();
+  if (!SYMBOL_PATTERN.test(symbol)) return fail(reply, request, 422, 'VALIDATION_ERROR', 'Mã cổ phiếu không hợp lệ.');
+  const profile = await market.sessionProfile(symbol);
+  return envelope({ symbol, profile, minAdv20Value: PULSE_MIN_ADV20_VALUE,
+    reason: profile ? null : 'Chưa có hồ sơ nhịp: tác vụ session.profile chưa chạy cho mã này (hoặc mã không có trong cơ sở dữ liệu).' });
+});
+// UC-33 on the board: every symbol's profile at once (the board shows the pulse level of the tracked symbols).
+app.get('/api/v1/market/pulse-profiles', { preHandler: [requireCapability('symbols.read'), requireSessionBand] }, async () =>
+  envelope({ minAdv20Value: PULSE_MIN_ADV20_VALUE, items: await market.sessionProfiles() }));
+// UC-34: settlement calendar of a buy order placed now, with the bands placed on their target sessions.
+app.get('/api/v1/market/settlement', { preHandler: [requireCapability('symbols.read'), requireSessionBand] }, async (request) => {
+  const { item, quote } = await sessionSymbol(request.query.symbol);
+  return envelope(planContext({ item, quote, calendar: await market.calendar(), settlementDays: SETTLEMENT_DAYS }));
+});
+// UC-35: the plan form asks the server where its levels sit (the same rules run again when the plan is saved).
+app.post('/api/v1/plans/band-preview', { preHandler: [requireCapability('plans.manage.self'), requireSessionBand] }, async (request) => {
+  const body = request.body ?? {};
+  const plan = { side: body.side === 'short' ? 'short' : 'long', entry_price: optionalPrice(body.entry_price), entry_price_max: optionalPrice(body.entry_price_max),
+    stop_price: optionalPrice(body.stop_price), target_price: optionalPrice(body.target_price), expires_on: ISO_DATE.test(body.expires_on ?? '') ? body.expires_on : null };
+  if ([plan.entry_price, plan.entry_price_max, plan.stop_price, plan.target_price].some(Number.isNaN)) throw new ApiError(422, 'VALIDATION_ERROR', 'Giá trong kế hoạch không hợp lệ.');
+  const { item, quote } = await sessionSymbol(body.symbol);
+  return envelope(planContext({ item, quote, calendar: await market.calendar(), settlementDays: SETTLEMENT_DAYS, plan }));
+});
+async function planBandSnapshot(plan) {
+  const { item, quote } = await sessionSymbol(plan.symbol);
+  const context = planContext({ item, quote, calendar: await market.calendar(), settlementDays: SETTLEMENT_DAYS, plan });
+  return context.bands?.t2 || context.bands?.t5 ? bandSnapshot(context, plan) : null;
+}
 
 app.get('/api/v1/symbols/:symbol/prices', { preHandler: requireCapability('history.read') }, async (request, reply) => {
   const symbol = request.params.symbol.toUpperCase();
   const range = request.query.range ?? '3m';
   if (!PRICE_RANGES.includes(range)) return fail(reply, request, 422, 'VALIDATION_ERROR', 'Khoảng thời gian không hợp lệ.');
-  const data = await market.prices(symbol, range);
+  let data = await market.prices(symbol, range);
+  if (!data && externalQuote(symbol)) {
+    try { data = await dnseChart.daily(symbol, range); } catch (error) {
+      request.log.warn({ err: error, symbol }, 'DNSE daily bars failed');
+      return fail(reply, request, 502, 'UPSTREAM_ERROR', 'Không lấy được dữ liệu giá từ DNSE, vui lòng thử lại.');
+    }
+  }
   return data ? envelope(data) : fail(reply, request, 404, 'NOT_FOUND', 'Không tìm thấy dữ liệu giá cho mã này.');
+});
+
+// Intraday candles (1, 5, 15, 30 minutes, 1 hour) from DNSE, cached a few seconds during the session.
+app.get('/api/v1/symbols/:symbol/intraday', { preHandler: requireCapability('history.read') }, async (request, reply) => {
+  if (!dnseChart) return fail(reply, request, 404, 'FEATURE_DISABLED', 'Biểu đồ trong phiên đang tắt.');
+  const symbol = request.params.symbol.toUpperCase();
+  const resolution = request.query.resolution ?? '5';
+  if (!SYMBOL_PATTERN.test(symbol) || !Object.hasOwn(INTRADAY_RESOLUTIONS, resolution)) {
+    return fail(reply, request, 422, 'VALIDATION_ERROR', 'Mã hoặc khung thời gian không hợp lệ (1, 5, 15, 30, 1H).');
+  }
+  try { return envelope(await dnseChart.intraday(symbol, resolution)); } catch (error) {
+    request.log.warn({ err: error, symbol, resolution }, 'DNSE intraday bars failed');
+    return fail(reply, request, 502, 'UPSTREAM_ERROR', 'Không lấy được dữ liệu trong phiên từ DNSE, vui lòng thử lại.');
+  }
 });
 
 app.get('/api/v1/symbols/:symbol/history.csv', { preHandler: requireCapability('history.csv.export') }, async (request, reply) => {
@@ -896,6 +1120,11 @@ app.get('/api/v1/symbols/:symbol/history.csv', { preHandler: requireCapability('
     .header('Content-Disposition', `attachment; filename="stocksense-${symbol}-history.csv"`)
     .header('Cache-Control', 'private, no-store')
     .send(csv);
+});
+
+app.get('/api/v1/symbols/:symbol/forecast-history', { preHandler: requireCapability('forecast.read') }, async (request, reply) => {
+  const data = await market.forecastHistory(request.params.symbol);
+  return data ? envelope(data) : fail(reply, request, 404, 'NOT_FOUND', 'Không tìm thấy mã cổ phiếu.');
 });
 
 app.get('/api/v1/symbols/:symbol/news', { preHandler: requireCapability('news.read') }, async (request, reply) => {
@@ -989,7 +1218,7 @@ const newsHub = createNewsHub();
 const newsListener = databaseEnabled ? startNewsListener(pool, newsHub) : null;
 // Fills missing end-of-day sessions so forecast bands can anchor on their own session's close. PRICE_CATCHUP=off disables.
 const priceCatchup = databaseEnabled && process.env.PRICE_CATCHUP !== 'off' ? startPriceCatchup(pool, { logger: app.log }) : null;
-app.addHook('onClose', async () => { priceCatchup?.stop(); liveBoard?.stop(); await newsListener?.stop(); if (pool) await pool.end(); });
+app.addHook('onClose', async () => { monitor.stop(); priceCatchup?.stop(); liveBoard?.stop(); await newsListener?.stop(); if (pool) await pool.end(); });
 const port = Number(process.env.API_PORT || 3000);
 if (pool) await pool.query('SELECT 1');
 await app.listen({ port, host: process.env.API_HOST || '127.0.0.1' });

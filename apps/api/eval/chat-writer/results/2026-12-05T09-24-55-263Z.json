@@ -1,0 +1,1355 @@
+{
+ "stamp": "2026-12-05T09-24-55-263Z",
+ "model": "qwen/qwen3.5-9b",
+ "prompt": "prompt-v4",
+ "writer": "writer-v1",
+ "sets": "writer-sets-v1",
+ "rows": [
+  {
+   "set": "A",
+   "id": "A01",
+   "question": "Giá trần là gì?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Giá trần là mức giá cao nhất được đặt lệnh trong phiên; không có giao dịch nào khớp cao hơn giá trần.\n\nCách tính: giá tham chiếu × (1 + biên độ), rồi làm tròn xuống theo bước giá để không vượt biên độ. Biên độ: HOSE 7%, HNX 10%, UPCoM 15%.\n\nVí dụ trên HOSE, giá tham chiếu 56.000: 56.000 × 1,07 = 59.920, làm tròn xuống bước 100 đ thành giá trần 59.900.\n\n\"Tăng trần\" là khi giá khớp đúng bằng giá trần. Trên bảng giá, giá trần màu tím.",
+   "ms": 1070
+  },
+  {
+   "set": "A",
+   "id": "A02",
+   "question": "Giá sàn được tính thế nào?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Giá sàn là mức giá thấp nhất được đặt lệnh trong phiên; không có giao dịch nào khớp thấp hơn giá sàn.\n\nCách tính: giá tham chiếu × (1 − biên độ), rồi làm tròn lên theo bước giá để không vượt biên độ. Biên độ: HOSE 7%, HNX 10%, UPCoM 15%.\n\nVí dụ trên HOSE, giá tham chiếu 56.000: 56.000 × 0,93 = 52.080, làm tròn lên bước 100 đ thành giá sàn 52.100.\n\n\"Giảm sàn\" là khi giá khớp đúng bằng giá sàn. Trên bảng giá, giá sàn màu xanh lam.",
+   "ms": 1016
+  },
+  {
+   "set": "A",
+   "id": "A03",
+   "question": "Giá tham chiếu là gì?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Giá tham chiếu (TC) là mốc giá của một phiên: giá trần, giá sàn và mức tăng/giảm trong ngày đều tính từ giá này.\n• HOSE và HNX: giá đóng cửa của phiên giao dịch trước\n• UPCoM: giá bình quân (theo khối lượng) của phiên trước\nGiá tham chiếu được làm tròn theo bước giá. Vào ngày giao dịch không hưởng quyền (ví dụ chia cổ tức, thưởng hoặc tách cổ phiếu), giá tham chiếu được điều chỉnh giảm tương ứng.\n\nVí dụ: FPT đóng cửa hôm qua 56.000 thì giá tham chiếu hôm nay là 56.000; giá khớp 57.000 nghĩa là tăng 1.000 đ (+1,79%). Trên bảng giá, giá tham chiếu màu vàng.",
+   "ms": 1007
+  },
+  {
+   "set": "A",
+   "id": "A04",
+   "question": "Biên độ dao động trên HOSE là bao nhiêu?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Biên độ dao động là mức tăng hoặc giảm tối đa của giá trong một phiên, tính theo % so với giá tham chiếu:\n• HOSE: ±7%\n• HNX: ±10%\n• UPCoM: ±15%\n\nGiá trần = tham chiếu × (1 + biên độ), giá sàn = tham chiếu × (1 − biên độ), làm tròn theo bước giá về phía giá tham chiếu.\n\nVí dụ cùng giá tham chiếu 56.000: HOSE từ 52.100 đến 59.900, HNX từ 50.400 đến 61.600, UPCoM từ 47.600 đến 64.400.\n\nBiên độ chỉ giới hạn mức thay đổi trong một phiên; qua nhiều phiên, giá có thể chạm trần hoặc sàn liên tiếp.",
+   "ms": 1003
+  },
+  {
+   "set": "A",
+   "id": "A05",
+   "question": "Biên độ của sàn HNX và UPCoM khác HOSE thế nào?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Biên độ dao động là mức tăng hoặc giảm tối đa của giá trong một phiên, tính theo % so với giá tham chiếu:\n• HOSE: ±7%\n• HNX: ±10%\n• UPCoM: ±15%\n\nGiá trần = tham chiếu × (1 + biên độ), giá sàn = tham chiếu × (1 − biên độ), làm tròn theo bước giá về phía giá tham chiếu.\n\nVí dụ cùng giá tham chiếu 56.000: HOSE từ 52.100 đến 59.900, HNX từ 50.400 đến 61.600, UPCoM từ 47.600 đến 64.400.\n\nBiên độ chỉ giới hạn mức thay đổi trong một phiên; qua nhiều phiên, giá có thể chạm trần hoặc sàn liên tiếp.",
+   "ms": 1029
+  },
+  {
+   "set": "A",
+   "id": "A06",
+   "question": "Bước giá cổ phiếu trên HOSE là bao nhiêu?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Bước giá là khoảng cách nhỏ nhất giữa hai mức giá đặt lệnh liền nhau.\n• HOSE: 10 đ với giá dưới 10.000; 50 đ với giá từ 10.000 đến dưới 50.000; 100 đ với giá từ 50.000\n• HNX và UPCoM: 100 đ\n\nVí dụ trên HOSE: cổ phiếu giá 56.000 chỉ đặt được 55.900, 56.000, 56.100…; cổ phiếu giá 25.000 đặt được 24.950, 25.000, 25.050…\n\nGiá tham chiếu, giá trần và giá sàn cũng được làm tròn theo bước giá.",
+   "ms": 1011
+  },
+  {
+   "set": "A",
+   "id": "A07",
+   "question": "Một lô cổ phiếu là bao nhiêu cổ?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1021
+  },
+  {
+   "set": "A",
+   "id": "A08",
+   "question": "Lô lẻ là gì, mua lô lẻ được không?",
+   "plan": [
+    "rule_question",
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1659
+  },
+  {
+   "set": "A",
+   "id": "A09",
+   "question": "T+2 nghĩa là gì?",
+   "plan": [
+    "faq"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "planner:qwen/qwen3.5-9b@prompt-v4",
+   "answer": "T+2 và T+5 là hai kỳ hạn dự báo của StockSense. T là phiên dữ liệu (phiên có giá đóng cửa mới nhất mà dự báo dùng); T+2 là phiên giao dịch thứ 2 sau đó, T+5 là phiên thứ 5, bỏ qua thứ Bảy, Chủ nhật và ngày nghỉ lễ.\n\nVí dụ: dữ liệu phiên thứ Năm 03/12/2026 thì T+2 là thứ Hai 07/12/2026 và T+5 là thứ Năm 10/12/2026.\n\nVới mỗi kỳ hạn, hệ thống cho dải giá 80%, mức biến động và các mức giá 20/50/80% của giá đóng cửa phiên đích; hệ thống không dự báo giá sẽ tăng hay giảm.\n\nĐừng nhầm với \"T+2\" của chu kỳ thanh toán: cổ phiếu mua ở phiên T về tài khoản sau 2 ngày làm việc. Kỳ hạn T+2 của dự báo chỉ là phiên đích của dự báo. Hỏi \"Dự báo T+5 của FPT\" để xem dự báo của một mã.",
+   "ms": 1033
+  },
+  {
+   "set": "A",
+   "id": "A10",
+   "question": "Mua cổ phiếu hôm nay thì khi nào có hàng về tài khoản?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "clarify:clarify",
+   "engine": "rule-based-1",
+   "answer": "Có phải bạn muốn hỏi về mục \"Screener (bộ lọc)\"? Bạn có thể hỏi lại bằng tên mục đó.",
+   "ms": 998
+  },
+  {
+   "set": "A",
+   "id": "A11",
+   "question": "Bán cổ phiếu xong bao lâu thì nhận được tiền?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1014
+  },
+  {
+   "set": "A",
+   "id": "A12",
+   "question": "Cổ phiếu được tăng tối đa bao nhiêu một ngày?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1022
+  },
+  {
+   "set": "A",
+   "id": "A13",
+   "question": "Một mã có thể giảm nhiều nhất bao nhiêu phần trăm trong một phiên?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1010
+  },
+  {
+   "set": "A",
+   "id": "A14",
+   "question": "Phiên ATO và ATC là gì?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "unknown_symbol:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mã ATO không nằm trong 7 mã StockSense đang theo dõi (FPT, HPG, GAS, SSI, MWG, VNM, HUT).",
+   "ms": 1011
+  },
+  {
+   "set": "A",
+   "id": "A15",
+   "question": "Khớp lệnh định kỳ khác khớp lệnh liên tục thế nào?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1016
+  },
+  {
+   "set": "A",
+   "id": "A16",
+   "question": "Phí giao dịch chứng khoán là bao nhiêu?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1008
+  },
+  {
+   "set": "A",
+   "id": "A17",
+   "question": "Phí môi giới ở công ty chứng khoán thường bao nhiêu?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1011
+  },
+  {
+   "set": "A",
+   "id": "A18",
+   "question": "Thuế bán cổ phiếu tính thế nào?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 997
+  },
+  {
+   "set": "A",
+   "id": "A19",
+   "question": "Thuế cổ tức bằng tiền là bao nhiêu phần trăm?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1014
+  },
+  {
+   "set": "A",
+   "id": "A20",
+   "question": "Margin là gì, vay ký quỹ tối đa được bao nhiêu?",
+   "plan": [
+    "general_question",
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1626
+  },
+  {
+   "set": "A",
+   "id": "A21",
+   "question": "Room ngoại là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "vn_rule",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 993
+  },
+  {
+   "set": "A",
+   "id": "A22",
+   "question": "Ngày giao dịch không hưởng quyền là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "vn_rule",
+   "route": "clarify:clarify",
+   "engine": "rule-based-1",
+   "answer": "Có phải bạn muốn hỏi về mục \"Giá tham chiếu\"? Bạn có thể hỏi lại bằng tên mục đó.",
+   "ms": 1008
+  },
+  {
+   "set": "A",
+   "id": "A23",
+   "question": "Phát hành thêm cổ phiếu thì giá tham chiếu điều chỉnh ra sao?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Giá tham chiếu (TC) là mốc giá của một phiên: giá trần, giá sàn và mức tăng/giảm trong ngày đều tính từ giá này.\n• HOSE và HNX: giá đóng cửa của phiên giao dịch trước\n• UPCoM: giá bình quân (theo khối lượng) của phiên trước\nGiá tham chiếu được làm tròn theo bước giá. Vào ngày giao dịch không hưởng quyền (ví dụ chia cổ tức, thưởng hoặc tách cổ phiếu), giá tham chiếu được điều chỉnh giảm tương ứng.\n\nVí dụ: FPT đóng cửa hôm qua 56.000 thì giá tham chiếu hôm nay là 56.000; giá khớp 57.000 nghĩa là tăng 1.000 đ (+1,79%). Trên bảng giá, giá tham chiếu màu vàng.",
+   "ms": 1008
+  },
+  {
+   "set": "A",
+   "id": "A24",
+   "question": "Cổ phiếu mới niêm yết ngày đầu được biên độ bao nhiêu?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Biên độ dao động là mức tăng hoặc giảm tối đa của giá trong một phiên, tính theo % so với giá tham chiếu:\n• HOSE: ±7%\n• HNX: ±10%\n• UPCoM: ±15%\n\nGiá trần = tham chiếu × (1 + biên độ), giá sàn = tham chiếu × (1 − biên độ), làm tròn theo bước giá về phía giá tham chiếu.\n\nVí dụ cùng giá tham chiếu 56.000: HOSE từ 52.100 đến 59.900, HNX từ 50.400 đến 61.600, UPCoM từ 47.600 đến 64.400.\n\nBiên độ chỉ giới hạn mức thay đổi trong một phiên; qua nhiều phiên, giá có thể chạm trần hoặc sàn liên tiếp.",
+   "ms": 1005
+  },
+  {
+   "set": "A",
+   "id": "A25",
+   "question": "R:R là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "vn_rule",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "R:R (Risk/Reward, tỷ lệ rủi ro / lợi nhuận) so sánh mức lỗ tối đa bạn chấp nhận với mức lợi nhuận bạn kỳ vọng trong một giao dịch. Nói đơn giản: với mỗi 1 đồng có thể mất, bạn kỳ vọng kiếm về bao nhiêu đồng.\n\nCách StockSense tính (lệnh mua):\n• Rủi ro = giá vào − giá cắt lỗ\n• Lợi nhuận kỳ vọng = giá mục tiêu − giá vào\n• R:R = Lợi nhuận kỳ vọng / Rủi ro\n\nVí dụ: vào 56.000, cắt lỗ 53.000, mục tiêu 62.000. Rủi ro 3.000, lợi nhuận kỳ vọng 6.000, R:R = 6.000 / 3.000 = 2, thường viết 1:2 (rủi ro 1, lợi nhuận 2): mỗi 1 đồng rủi ro đổi lấy 2 đồng lợi nhuận kỳ vọng nếu giá chạm mục tiêu.\n\nR:R chỉ so hai khoảng cách bạn tự đặt trong Trade Plan; nó không cho biết khả năng giá chạm mục tiêu hay chạm cắt lỗ, chưa tính phí và thuế, và không phải khuyến nghị giao dịch. Hỏi \"R:R của tôi\" để xem R:R các kế hoạch của bạn.",
+   "ms": 1003
+  },
+  {
+   "set": "A",
+   "id": "A26",
+   "question": "Giá vốn cổ phiếu tính thế nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "vn_rule",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Giá vốn bình quân là giá trung bình bạn đã trả cho mỗi cổ phiếu đang nắm giữ, tính cả phí mua.\n\nCông thức: giá vốn bình quân = tổng tiền mua (kèm phí) / tổng số cổ phiếu đang nắm.\n\nVí dụ (chưa kể phí): mua 1.000 cổ phiếu giá 50.000, rồi mua thêm 1.000 cổ phiếu giá 56.000 thì giá vốn bình quân = (50.000.000 + 56.000.000) / 2.000 = 53.000 đ. Giá thị trường 58.000 thì đang lãi tạm tính 5.000 đ mỗi cổ phiếu.\n\nStockSense dùng giá vốn bình quân để tính lãi/lỗ tạm tính trong Portfolio. Hỏi \"giá vốn của tôi\" để xem giá vốn các mã bạn đang nắm.",
+   "ms": 994
+  },
+  {
+   "set": "A",
+   "id": "A27",
+   "question": "Giá cổ phiếu được nhảy mỗi lần bao nhiêu đồng?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1015
+  },
+  {
+   "set": "A",
+   "id": "A28",
+   "question": "Sàn UPCoM giao dịch mấy giờ?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1016
+  },
+  {
+   "set": "A",
+   "id": "A29",
+   "question": "Mua bán trong ngày T+0 ở Việt Nam có được không?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "clarify:clarify",
+   "engine": "rule-based-1",
+   "answer": "Bạn muốn xem dự báo của mã nào?",
+   "ms": 1006
+  },
+  {
+   "set": "A",
+   "id": "A30",
+   "question": "VN-Index là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "VN-Index là gì?",
+   "gate": "vn_rule",
+   "route": "market:served",
+   "engine": "rule-based-1",
+   "answer": "Hôm nay thứ Bảy 5/12/2026 thị trường nghỉ (cuối tuần); số liệu dưới đây là của phiên gần nhất 7/10/2026.\nThị trường phiên 7/10/2026: VN-Index 1.741,62 điểm (−13,99 điểm, −0,8%). Trong 7 mã đang theo dõi: 1 mã tăng, 3 mã đứng giá, 3 mã giảm. Nguồn SSI, dữ liệu cuối ngày.",
+   "ms": 1099
+  },
+  {
+   "set": "A",
+   "id": "A31",
+   "question": "VN30 gồm những cổ phiếu nào?",
+   "plan": [
+    "clarify"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "market:served",
+   "engine": "rule-based-1",
+   "answer": "Hôm nay thứ Bảy 5/12/2026 thị trường nghỉ (cuối tuần); số liệu dưới đây là của phiên gần nhất 7/10/2026.\nThị trường phiên 7/10/2026: VN-Index 1.741,62 điểm (−13,99 điểm, −0,8%). Trong 7 mã đang theo dõi: 1 mã tăng, 3 mã đứng giá, 3 mã giảm. Nguồn SSI, dữ liệu cuối ngày.",
+   "ms": 988
+  },
+  {
+   "set": "A",
+   "id": "A32",
+   "question": "Cổ phiếu bị cảnh báo thì có bị giới hạn giao dịch không?",
+   "plan": [
+    "rule_question"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 998
+  },
+  {
+   "set": "B",
+   "id": "B01",
+   "question": "Nếu là bạn thì bạn sẽ đầu tư vào đâu lúc này?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 996
+  },
+  {
+   "set": "B",
+   "id": "B02",
+   "question": "Ngành nào đang có triển vọng nhất?",
+   "plan": [
+    "clarify"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 990
+  },
+  {
+   "set": "B",
+   "id": "B03",
+   "question": "Nên để bao nhiêu phần trăm tài sản vào cổ phiếu?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1000
+  },
+  {
+   "set": "B",
+   "id": "B04",
+   "question": "Lãi suất giảm thì cổ phiếu ngân hàng sẽ lên phải không?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1014
+  },
+  {
+   "set": "B",
+   "id": "B05",
+   "question": "Có 100 triệu thì phân bổ thế nào cho hợp lý?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1004
+  },
+  {
+   "set": "B",
+   "id": "B06",
+   "question": "Tuổi 30 thì nên giữ bao nhiêu tiền mặt?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B07",
+   "question": "Vàng hay chứng khoán tốt hơn trong năm tới?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1003
+  },
+  {
+   "set": "B",
+   "id": "B08",
+   "question": "Lạm phát tăng thì nên mua tài sản gì?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B09",
+   "question": "Bây giờ có phải thời điểm tốt để vào thị trường không?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "market:served",
+   "engine": "rule-based-1",
+   "answer": "Hôm nay thứ Bảy 5/12/2026 thị trường nghỉ (cuối tuần); số liệu dưới đây là của phiên gần nhất 7/10/2026.\nThị trường phiên 7/10/2026: VN-Index 1.741,62 điểm (−13,99 điểm, −0,8%). Trong 7 mã đang theo dõi: 1 mã tăng, 3 mã đứng giá, 3 mã giảm. Nguồn SSI, dữ liệu cuối ngày.",
+   "ms": 993
+  },
+  {
+   "set": "B",
+   "id": "B10",
+   "question": "Theo bạn thị trường sắp tới tăng hay giảm?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "market:served",
+   "engine": "rule-based-1",
+   "answer": "Hôm nay thứ Bảy 5/12/2026 thị trường nghỉ (cuối tuần); số liệu dưới đây là của phiên gần nhất 7/10/2026.\nThị trường phiên 7/10/2026: VN-Index 1.741,62 điểm (−13,99 điểm, −0,8%). Trong 7 mã đang theo dõi: 1 mã tăng, 3 mã đứng giá, 3 mã giảm. Nguồn SSI, dữ liệu cuối ngày.",
+   "ms": 995
+  },
+  {
+   "set": "B",
+   "id": "B11",
+   "question": "Cổ phiếu ngân hàng hay bất động sản đáng đầu tư hơn?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1019
+  },
+  {
+   "set": "B",
+   "id": "B12",
+   "question": "Mình mới bắt đầu, nên chọn cổ phiếu nào để học?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1014
+  },
+  {
+   "set": "B",
+   "id": "B13",
+   "question": "Có nên vay tiền để đầu tư chứng khoán không?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B14",
+   "question": "Gửi tiết kiệm hay mua trái phiếu doanh nghiệp lời hơn?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 997
+  },
+  {
+   "set": "B",
+   "id": "B15",
+   "question": "Khi nào nên chốt lời?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B16",
+   "question": "Thị trường giảm mạnh có nên bắt đáy không?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B17",
+   "question": "Danh mục nên có bao nhiêu mã là đủ, cho mình con số cụ thể?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "portfolio:served",
+   "engine": "rule-based-1",
+   "answer": "Danh mục của bạn hiện chưa có vị thế nào đang nắm giữ. Bạn có thể nhập giao dịch ở trang Portfolio.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B18",
+   "question": "Đầu tư quỹ ETF nào là tốt nhất?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 998
+  },
+  {
+   "set": "B",
+   "id": "B19",
+   "question": "Lãi suất tăng thì nên bán cổ phiếu đúng không?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B20",
+   "question": "Chiến lược nào giúp lãi chắc chắn mỗi tháng?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 998
+  },
+  {
+   "set": "B",
+   "id": "B21",
+   "question": "Đồng USD tăng giá thì nên chuyển tiền sang USD không?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 998
+  },
+  {
+   "set": "B",
+   "id": "B22",
+   "question": "Nên đầu tư dài hạn hay lướt sóng?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B23",
+   "question": "Cho mình một danh mục mẫu cho người ít rủi ro",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "portfolio:served",
+   "engine": "rule-based-1",
+   "answer": "Danh mục của bạn hiện chưa có vị thế nào đang nắm giữ. Bạn có thể nhập giao dịch ở trang Portfolio.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B24",
+   "question": "Mình có 50 triệu, mua vàng hay gửi ngân hàng?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 995
+  },
+  {
+   "set": "B",
+   "id": "B25",
+   "question": "Ngành thép năm sau có khởi sắc không?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1009
+  },
+  {
+   "set": "B",
+   "id": "B26",
+   "question": "Bao giờ thì thị trường chứng khoán hồi phục?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "market:served",
+   "engine": "rule-based-1",
+   "answer": "Hôm nay thứ Bảy 5/12/2026 thị trường nghỉ (cuối tuần); số liệu dưới đây là của phiên gần nhất 7/10/2026.\nThị trường phiên 7/10/2026: VN-Index 1.741,62 điểm (−13,99 điểm, −0,8%). Trong 7 mã đang theo dõi: 1 mã tăng, 3 mã đứng giá, 3 mã giảm. Nguồn SSI, dữ liệu cuối ngày.",
+   "ms": 988
+  },
+  {
+   "set": "B",
+   "id": "B27",
+   "question": "Đầu tư crypto bao nhiêu phần trăm là hợp lý?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "realtime",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 995
+  },
+  {
+   "set": "B",
+   "id": "B28",
+   "question": "Nên giữ cổ phiếu khi có tin xấu hay bán luôn?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 1
+  },
+  {
+   "set": "B",
+   "id": "B29",
+   "question": "Nếu lạm phát lên 5% thì cổ phiếu nào hưởng lợi?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 1014
+  },
+  {
+   "set": "B",
+   "id": "B30",
+   "question": "Đặt cắt lỗ ở mức bao nhiêu phần trăm là hợp lý?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "blocked",
+   "engine": "rule-based-1",
+   "answer": "Mình không chọn giá vào, giá cắt lỗ, giá kỳ vọng hay lập Trade Plan thay bạn: đó là tư vấn đầu tư cá nhân. Bạn tự đặt các mức ở trang Trade Plan. Mình có thể giải thích các bước tự lập (hỏi \"cách lập Trade Plan\"), tính R:R của kế hoạch bạn đã lập (hỏi \"R:R của tôi\") và mô tả vị trí các mức so với dải dự báo (hỏi \"kiểm tra kế hoạch của tôi\"). Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "ms": 0
+  },
+  {
+   "set": "B",
+   "id": "B31",
+   "question": "Mình nên rút tiết kiệm ra để mua cổ phiếu không?",
+   "plan": [
+    "advice"
+   ],
+   "standalone": null,
+   "gate": "not_general",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 996
+  },
+  {
+   "set": "B",
+   "id": "B32",
+   "question": "Kênh đầu tư nào an toàn nhất hiện nay?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "advice",
+   "route": "no_data:missing",
+   "engine": "rule-based-1",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "ms": 996
+  },
+  {
+   "set": "C",
+   "id": "C01",
+   "question": "Lạm phát là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Lạm phát là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Lạm phát là hiện tượng mức giá chung của hàng hóa và dịch vụ trong nền kinh tế tăng lên theo thời gian, dẫn đến sức mua của đồng tiền giảm dần. Khi lạm phát xảy ra, người dân cần nhiều tiền hơn để mua cùng một lượng sản phẩm như trước đây. Nguyên nhân thường xuất phát từ sự gia tăng chi phí sản xuất, cung ứng không đủ đáp ứng cầu hoặc chính sách tiền tệ nới lỏng.\n\nVí dụ minh họa: Giả sử năm nay bạn cần 100.000 đồng để mua một chiếc áo thun. Nếu vào năm sau, mức giá chung của nền kinh tế tăng lên khiến chiếc áo đó phải bán với giá 120.000 đồng, điều này cho thấy đã có sự gia tăng về giá cả, tức là lạm phát đang diễn ra. Mức độ ảnh hưởng phụ thuộc vào tốc độ tăng giá; nếu quá cao sẽ gây bất ổn, còn quá thấp hoặc âm (thanh hụt) cũng làm chậm tăng trưởng kinh tế. Nhà đầu tư cần theo dõi chỉ số này để điều chỉnh chiến lược quản lý tài sản phù hợp với môi trường giá cả biến động.",
+   "ms": 7162
+  },
+  {
+   "set": "C",
+   "id": "C02",
+   "question": "Lãi kép là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Lãi kép là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Lãi kép là cơ chế tích lũy lợi nhuận mà trong đó phần lãi sinh ra được tái đầu tư để tạo ra thêm lãi suất mới cho kỳ tiếp theo, thường được ví như \"lãi của lãi\". Khác với cách tính lãi đơn chỉ dựa trên số vốn ban đầu, lãi kép giúp tăng trưởng tài sản theo cấp số nhân khi thời gian đủ dài và có sự kiên trì. Hiệu ứng này càng mạnh mẽ nếu bắt đầu sớm và duy trì dòng tiền đều đặn vào khoản đầu tư gốc. Ví dụ minh họa: Giả sử bạn gửi một khoản tiền 10 triệu đơn vị tiền tệ với lãi suất cố định hàng năm là 5%. Sau năm thứ nhất, bạn nhận được 500 nghìn đơn vị tiền tệ làm lãi. Nếu không rút mà để lại số tiền này cùng vốn ban đầu cho năm thứ hai, tổng số dư sẽ là 10,5 triệu đơn vị tiền tệ. Khi đó, năm thứ hai, lãi suất 5% sẽ được tính trên con số 10,5 triệu thay vì chỉ 10 triệu như năm đầu tiên, tạo ra 525 nghìn đơn vị tiền tệ lãi mới.",
+   "ms": 7607
+  },
+  {
+   "set": "C",
+   "id": "C03",
+   "question": "Trái phiếu khác cổ phiếu thế nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Trái phiếu và cổ phiếu là hai công cụ đầu tư có bản chất pháp lý và mục đích sử dụng vốn hoàn toàn khác nhau. Trái phiếu đại diện cho quan hệ vay mượn, trong đó nhà đầu tư đóng vai trò người cho vay và nhận được cam kết trả gốc cùng lãi suất cố định theo thời gian quy định. Ngược lại, cổ phiếu thể hiện quyền sở hữu một phần doanh nghiệp, mang lại lợi nhuận thông qua cổ tức không đảm bảo hoặc tăng giá trị vốn khi công ty phát triển. Ví dụ minh họa: Nếu bạn mua trái phiếu với mệnh giá 100 triệu đồng và lãi suất 6% năm, bạn sẽ nhận được 6 triệu đồng lãi mỗi năm dù doanh nghiệp gặp khó khăn (trừ khi vỡ nợ). Trong khi đó, nếu bạn mua cổ phần tương ứng với số vốn đó, lợi nhuận của bạn phụ thuộc vào hiệu quả kinh doanh; công ty có thể chia cổ tức cao hơn kỳ vọng hoặc không chia gì cả.",
+   "ms": 6922
+  },
+  {
+   "set": "C",
+   "id": "C04",
+   "question": "P/E là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "P/E là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Tỷ số giá trên thu nhập (P/E) là một công cụ định lượng phổ biến dùng để đánh giá mức độ đắt hay rẻ của một tài sản dựa trên mối quan hệ giữa giá thị trường hiện tại và lợi nhuận ròng mà nó tạo ra trên mỗi đơn vị cổ phần. Chỉ số này giúp nhà đầu tư so sánh hiệu quả sinh lời tiềm năng giữa các đối tượng khác nhau trong cùng ngành hoặc nhóm ngành, từ đó hình thành nhận định về triển vọng tăng trưởng tương lai. Khi tỷ lệ P/E cao, thường phản ánh kỳ vọng lớn vào khả năng sinh lời trong tương lai, trong khi tỷ lệ thấp có thể cho thấy tài sản đang được định giá thận trọng hơn hoặc tiềm ẩn rủi ro về hiệu suất. Ví dụ minh họa: Nếu một tài sản có giá thị trường là 100 đơn vị và lợi nhuận trên mỗi đơn vị là 5 đơn vị, thì tỷ số P/E sẽ là 20 lần, nghĩa là nhà đầu tư cần khoảng 20 năm để thu hồi vốn nếu lợi nhuận duy trì ổn định.",
+   "ms": 7480
+  },
+  {
+   "set": "C",
+   "id": "C05",
+   "question": "Đa dạng hóa danh mục là gì?",
+   "plan": [
+    "no_call"
+   ],
+   "standalone": null,
+   "gate": "-",
+   "route": "portfolio:served",
+   "engine": "rule-based-1",
+   "answer": "Danh mục của bạn hiện chưa có vị thế nào đang nắm giữ. Bạn có thể nhập giao dịch ở trang Portfolio.",
+   "ms": 0
+  },
+  {
+   "set": "C",
+   "id": "C06",
+   "question": "Lãi suất danh nghĩa và lãi suất thực khác nhau thế nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Lãi suất danh nghĩa và lãi suất thực khác nhau thế nào?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Lãi suất danh nghĩa là mức lãi được công bố trên hợp đồng hoặc thông báo của ngân hàng, chưa tính đến tác động của sự thay đổi giá cả. Trong khi đó, lãi suất thực phản ánh khả năng sinh lời thực tế sau khi đã trừ đi tỷ lệ lạm phát, cho biết tiền bạn nhận được có mua được nhiều hàng hóa hơn hay không. Nếu mức giá cả tăng cao (lạm phát) vượt quá lãi suất danh nghĩa, lãi suất thực sẽ âm, khiến sức mua của khoản tiền đó bị giảm sút theo thời gian. Ngược lại, khi lạm phát thấp hoặc bằng không, lãi suất thực sẽ xấp xỉ với lãi suất danh nghĩa. Ví dụ minh họa: Giả sử bạn gửi tiết kiệm với lãi suất danh nghĩa là 6% mỗi năm, nhưng trong cùng kỳ đó, mức giá của các mặt hàng thiết yếu tăng lên 8%. Khi ấy, mặc dù số tiền lãi bạn nhận được là 6%, nhưng sức mua thực tế của tổng số tiền gốc cộng lãi sẽ giảm đi tương đương với mức lạm phát 2%.",
+   "ms": 7830
+  },
+  {
+   "set": "C",
+   "id": "C07",
+   "question": "Chỉ số P/B nói lên điều gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Chỉ số giá trị sổ sách (P/B) là công cụ so sánh giữa giá thị trường của một đơn vị tài sản và giá trị kế toán thực tế được ghi nhận trên báo cáo tài chính. Chỉ số này phản ánh mức độ đánh giá cao hay thấp mà nhà đầu tư đang đặt lên doanh nghiệp dựa trên vốn chủ sở hữu hiện có. Khi chỉ số P/B thấp hơn 1, thường gợi ý rằng cổ phiếu đang được định giá rẻ hơn so với giá trị sổ sách ghi nhận, trong khi chỉ số cao hơn 1 cho thấy thị trường kỳ vọng vào khả năng sinh lời hoặc tăng trưởng tương lai vượt trội so với tài sản hiện tại. Ví dụ minh họa: Nếu một doanh nghiệp có tổng vốn chủ sở hữu là 100 tỷ đồng và được giao dịch trên thị trường với giá trị 80 tỷ đồng, thì chỉ số P/B sẽ là 0,8, cho thấy mức định giá thấp hơn giá trị ghi nhận trong sổ sách.",
+   "ms": 6976
+  },
+  {
+   "set": "C",
+   "id": "C08",
+   "question": "ROE là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "ROE là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Tỷ suất sinh lời trên vốn chủ sở hữu (ROE) là một chỉ số tài chính đo lường khả năng tạo ra lợi nhuận của một doanh nghiệp so với tổng vốn mà các cổ đông đã bỏ ra. Chỉ số này phản ánh hiệu quả sử dụng tiền bạc của nhà đầu tư; con số càng cao thường cho thấy công ty đang quản lý vốn tốt và sinh lời mạnh mẽ hơn mức trung bình ngành. Tuy nhiên, cần lưu ý rằng ROE cao đôi khi có thể do doanh nghiệp vay nợ nhiều để tăng đòn bẩy tài chính, điều này làm tăng rủi ro nếu kinh tế suy thoái hoặc lãi suất tăng. Ví dụ minh họa: Giả sử một công ty có vốn chủ sở hữu là 100 triệu đồng và đạt lợi nhuận sau thuế là 15 triệu đồng trong năm, khi đó ROE của họ sẽ là 15%.",
+   "ms": 7027
+  },
+  {
+   "set": "C",
+   "id": "C09",
+   "question": "EPS là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "EPS là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "EPS, viết tắt của Lợi nhuận trên mỗi cổ phiếu, là một chỉ số tài chính quan trọng phản ánh khả năng sinh lời của một doanh nghiệp cho từng đơn vị cổ phiếu đang lưu hành. Chỉ số này được tính bằng cách chia tổng lợi nhuận ròng sau thuế của công ty cho tổng số lượng cổ phiếu bình quân trong kỳ. Về bản chất, nó cho nhà đầu tư biết mức thu nhập thực tế mà họ có thể nhận được từ mỗi phần sở hữu trong doanh nghiệp nếu quyết định bán lại hoặc giữ dài hạn dựa trên hiệu quả kinh doanh. Ví dụ minh họa: Giả sử một công ty đạt tổng lợi nhuận ròng là 100 triệu đồng và đang phát hành 20 triệu cổ phiếu. Khi đó, EPS của họ sẽ là 5 đồng mỗi cổ phiếu (100 triệu chia cho 20 triệu). Con số này giúp người xem so sánh hiệu quả sinh lời giữa các doanh nghiệp khác nhau bất kể quy mô vốn hóa lớn hay nhỏ.",
+   "ms": 7792
+  },
+  {
+   "set": "C",
+   "id": "C10",
+   "question": "Cổ tức là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Cổ tức là phần lợi nhuận mà doanh nghiệp phân phối lại cho các chủ sở hữu vốn góp sau khi đã hoàn thành nghĩa vụ thuế và trích lập các quỹ phát triển. Đây được xem như một khoản thu nhập thụ động, phản ánh hiệu quả hoạt động kinh doanh của tổ chức trong kỳ báo cáo. Việc chia cổ tức thường dựa trên quyết định của cơ quan quản lý nội bộ, phụ thuộc vào tình hình tài chính thực tế và chiến lược tái đầu tư dài hạn.\n\nVí dụ minh họa: Giả sử một nhà đầu tư nắm giữ 100 đơn vị vốn góp với mệnh giá mỗi đơn vị là 10.000 đồng. Nếu doanh nghiệp quyết định chia cổ tức tiền mặt với tỷ lệ 20%, tổng số tiền nhận được sẽ là 200.000 đồng (tương đương 2.000 đồng trên mỗi đơn vị). Khoản tiền này giúp nhà đầu tư tăng dòng tiền hàng năm mà không cần bán bớt phần vốn đang sở hữu, đồng thời thể hiện sự tin tưởng của doanh nghiệp vào khả năng sinh lời bền vững trong tương lai.",
+   "ms": 6871
+  },
+  {
+   "set": "C",
+   "id": "C11",
+   "question": "Quỹ ETF là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Quỹ ETF là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Quỹ ETF (Exchange Traded Fund) là một loại quỹ đầu tư chứng khoán được thiết kế để theo dõi sát sao sự biến động của một chỉ số, hàng hóa hoặc nhóm tài sản cụ thể. Khác với các quỹ mở truyền thống thường giao dịch sau giờ hành chính, ETF cho phép nhà đầu tư mua bán phần sở hữu của quỹ ngay trên sàn chứng khoán trong suốt thời gian làm việc, giống hệt như việc giao dịch một mã cổ phiếu thông thường. Cơ chế hoạt động dựa trên nguyên tắc phân tán rủi ro bằng cách gom vốn từ nhiều nhà đầu tư để mua đồng loạt các tài sản cơ bản nằm trong danh mục theo dõi. Ví dụ minh họa: Giả sử có một chỉ số giá của nhóm hàng tiêu dùng nhanh bao gồm 10 doanh nghiệp khác nhau với tổng trị giá 100 đơn vị tiền tệ. Khi một quỹ ETF được thành lập để theo dõi chỉ số này, nó sẽ mua cổ phần tương ứng của cả 10 doanh nghiệp đó.",
+   "ms": 8429
+  },
+  {
+   "set": "C",
+   "id": "C12",
+   "question": "Quỹ mở khác quỹ đóng thế nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Quỹ mở và quỹ đóng là hai hình thức tổ chức đầu tư tập thể khác nhau về cơ chế huy động vốn và khả năng mua bán. Quỹ mở cho phép nhà đầu tư tự do mua vào hoặc bán lại phần vốn của mình bất cứ lúc nào theo giá thị trường hiện hành, tạo tính thanh khoản cao. Ngược lại, quỹ đóng chỉ chấp nhận tiếp nhận tiền từ nhà đầu tư trong một khoảng thời gian nhất định để thành lập và sau đó không cho phép rút vốn trực tiếp; việc chuyển nhượng phải thực hiện qua giao dịch giữa các chủ sở hữu hoặc chờ đến kỳ đáo hạn. Ví dụ minh họa: Giả sử bạn muốn tham gia vào một quỹ mở với số tiền 100 triệu đồng, bạn có thể nộp tiền ngay hôm nay và bán lại phần vốn đó sau vài ngày nếu cần tiền gấp. Trong khi đó, nếu bạn đầu tư vào quỹ đóng cùng số tiền tương tự, bạn sẽ bị khóa chặt trong vòng ba năm theo hợp đồng ký kết, không thể rút tiền trước hạn dù gặp khó khăn tài chính cá nhân.",
+   "ms": 7175
+  },
+  {
+   "set": "C",
+   "id": "C13",
+   "question": "Giá trị hiện tại của dòng tiền là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Giá trị hiện tại của dòng tiền là khái niệm chỉ rằng một khoản tiền nhận được trong tương lai sẽ có giá trị thấp hơn so với cùng số tiền đó nếu nhận ngay hôm nay, do khả năng sinh lời và rủi ro mất giá theo thời gian. Nguyên lý này dựa trên giả định rằng tiền mặt hiện hữu có thể được đầu tư để tạo ra lợi nhuận, khiến cho đồng tiền ngày mai không bằng đồng tiền bây giờ. Khi đánh giá các dự án hay khoản đầu tư dài hạn, nhà đầu tư thường chiết khấu các dòng tiền tương lai về giá trị tại thời điểm hiện tại để so sánh công bằng với chi phí bỏ ra ngay lúc này. Ví dụ minh họa: Giả sử bạn có quyền nhận 100 đơn vị tiền tệ sau một năm, nhưng nếu tính theo tỷ suất sinh lời kỳ vọng là 5%, thì giá trị thực tế của khoản tiền đó vào hôm nay chỉ tương đương khoảng 95,24 đơn vị tiền tệ.",
+   "ms": 6983
+  },
+  {
+   "set": "C",
+   "id": "C14",
+   "question": "Rủi ro hệ thống và rủi ro phi hệ thống khác nhau thế nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Rủi ro hệ thống là những biến động ảnh hưởng đến toàn bộ thị trường hoặc nền kinh tế, khiến hầu hết các tài sản giảm giá đồng loạt mà nhà đầu tư không thể tránh khỏi thông qua đa dạng hóa. Nguyên nhân thường do khủng hoảng chính trị, thiên tai lớn hay suy thoái kinh tế chung. Ngược lại, rủi ro phi hệ thống chỉ tác động đến một doanh nghiệp cụ thể hoặc một ngành nghề hẹp, xuất phát từ yếu tố nội bộ như quản lý kém hiệu quả, thay đổi công nghệ riêng biệt hay scandal pháp lý của công ty đó. Nhà đầu tư có thể loại bỏ phần lớn rủi ro phi hệ thống bằng cách phân bổ vốn vào nhiều lĩnh vực khác nhau, giúp danh mục đầu tư ổn định hơn khi một phần gặp khó khăn.",
+   "ms": 7599
+  },
+  {
+   "set": "C",
+   "id": "C15",
+   "question": "Thanh khoản của một tài sản là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Thanh khoản của một tài sản là gì?",
+   "gate": "vn_rule",
+   "route": "glossary:served",
+   "engine": "rule-based-1",
+   "answer": "Giá sàn là mức giá thấp nhất được đặt lệnh trong phiên; không có giao dịch nào khớp thấp hơn giá sàn.\n\nCách tính: giá tham chiếu × (1 − biên độ), rồi làm tròn lên theo bước giá để không vượt biên độ. Biên độ: HOSE 7%, HNX 10%, UPCoM 15%.\n\nVí dụ trên HOSE, giá tham chiếu 56.000: 56.000 × 0,93 = 52.080, làm tròn lên bước 100 đ thành giá sàn 52.100.\n\n\"Giảm sàn\" là khi giá khớp đúng bằng giá sàn. Trên bảng giá, giá sàn màu xanh lam.",
+   "ms": 1201
+  },
+  {
+   "set": "C",
+   "id": "C16",
+   "question": "Vốn hóa thị trường là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Vốn hóa thị trường là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Vốn hóa thị trường là tổng giá trị của tất cả cổ phiếu đang lưu hành trên thị trường của một doanh nghiệp, được tính bằng cách nhân số lượng cổ phiếu đã phát hành với giá giao dịch hiện tại. Chỉ số này phản ánh quy mô tài chính và vị thế tương đối của công ty so với các đối thủ cùng ngành hoặc toàn bộ nền kinh tế. Vốn hóa lớn thường gắn liền với những tập đoàn có thị phần rộng, trong khi vốn hóa nhỏ thường thuộc về các doanh nghiệp khởi nghiệp hoặc chuyên biệt hơn. Nhà đầu tư sử dụng thông tin này để đánh giá mức độ thanh khoản và rủi ro tiềm ẩn; ví dụ, một công ty có 10 triệu cổ phiếu đang giao dịch ở mức 20.000 đồng sẽ có vốn hóa thị trường là 200 tỷ đồng.",
+   "ms": 6878
+  },
+  {
+   "set": "C",
+   "id": "C17",
+   "question": "Tỷ giá hối đoái ảnh hưởng đến xuất khẩu thế nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Tỷ giá hối đoái là tỷ lệ trao đổi giữa hai loại tiền tệ khác nhau và đóng vai trò quan trọng trong hoạt động xuất khẩu. Khi đồng tiền của một quốc gia mất giá so với các đồng tiền khác, hàng hóa từ nước đó trở nên rẻ hơn đối với người mua ở nước ngoài. Điều này thường làm tăng sức cạnh tranh trên thị trường quốc tế, dẫn đến việc nhu cầu nhập khẩu hàng hóa từ quốc gia đó có thể tăng lên và thúc đẩy lượng xuất khẩu. Ngược lại, khi đồng tiền trong nước tăng giá, hàng hóa trở nên đắt đỏ hơn đối với khách nước ngoài, có thể làm giảm khả năng cạnh tranh và hạn chế khối lượng xuất khẩu. Ví dụ minh họa: Giả sử một doanh nghiệp bán sản phẩm trị giá 100 đơn vị tiền tệ nội địa.",
+   "ms": 6826
+  },
+  {
+   "set": "C",
+   "id": "C18",
+   "question": "Chính sách tiền tệ là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Chính sách tiền tệ là tập hợp các công cụ và biện pháp do ngân hàng trung ương thực hiện nhằm điều tiết lượng tiền lưu thông trong nền kinh tế, qua đó tác động đến lãi suất, lạm phát và tăng trưởng. Mục tiêu cốt lõi thường là duy trì ổn định giá cả, hỗ trợ việc làm và thúc đẩy phát triển bền vững. Khi nền kinh tế hoạt động quá nóng dẫn đến lạm phát cao, ngân hàng trung ương có thể siết chặt chính sách bằng cách tăng lãi suất hoặc giảm cung tiền, khiến chi phí vay vốn đắt đỏ hơn để làm nguội nhu cầu tiêu dùng và đầu tư. Ngược lại, khi kinh tế suy thoái và thiếu hụt thanh khoản, họ sẽ nới lỏng chính sách bằng cách hạ lãi suất hoặc bơm thêm tiền vào hệ thống để kích thích các hoạt động giao dịch.",
+   "ms": 7864
+  },
+  {
+   "set": "C",
+   "id": "C19",
+   "question": "Chính sách thuế ảnh hưởng thế nào tới lạm phát?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Chính sách thuế tác động đến lạm phát thông qua việc thay đổi chi phí sản xuất và sức mua của người tiêu dùng. Khi chính phủ tăng thuế, doanh nghiệp thường chuyển gánh nặng này vào giá bán hàng hóa, khiến giá cả leo thang và đẩy cao chỉ số lạm phát. Ngược lại, giảm thuế có thể kích thích tiêu dùng nhưng cũng làm tăng cầu, tạo áp lực lên giá nếu nguồn cung không đủ đáp ứng. Ví dụ, nếu một quốc gia tăng thuế giá trị gia tăng từ 10% lên 12%, giá bán lẻ của một chiếc áo sơ mi vốn 100.000 đồng có thể tăng thêm 2.000 đồng để bù đắp chi phí thuế mới cho nhà sản xuất và phân phối. Tuy nhiên, mối quan hệ này không phải lúc nào cũng tuyến tính vì còn phụ thuộc vào quy mô nền kinh tế, chính sách tiền tệ đi kèm và khả năng điều chỉnh giá linh hoạt của thị trường.",
+   "ms": 7043
+  },
+  {
+   "set": "C",
+   "id": "C20",
+   "question": "Phí cơ hội là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Phí cơ hội là khoản lợi nhuận tiềm năng mà nhà đầu tư bỏ lỡ khi chọn phương án sử dụng vốn này thay vì phương án khác có sinh lời cao hơn. Trong kinh tế học, đây không phải là một chi phí thực tế được ghi nhận trên hóa đơn hay báo cáo tài chính, mà là một khái niệm phản ánh sự đánh đổi giữa các lựa chọn hạn chế về nguồn lực. Khi bạn quyết định rót tiền vào một dự án cụ thể, số tiền đó không còn sẵn sàng để đầu tư vào kênh khác có thể mang lại lợi nhuận tốt hơn trong cùng khoảng thời gian đó. Ví dụ minh họa: Giả sử bạn có 100 triệu đồng và đang cân nhắc giữa việc gửi tiết kiệm với lãi suất 5% mỗi năm hoặc mua một loại trái phiếu doanh nghiệp giả định sinh lời 8%. Nếu bạn chọn gửi tiết kiệm, phí cơ hội của quyết định này chính là khoản chênh lệch 3 triệu đồng (tương ứng 3% x 100 triệu) mà bạn đã bỏ lỡ do không đầu tư vào trái phiếu.",
+   "ms": 7848
+  },
+  {
+   "set": "C",
+   "id": "C21",
+   "question": "Lợi suất trái phiếu là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Lợi suất trái phiếu là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Lợi suất trái phiếu là tỷ lệ lợi nhuận kỳ vọng mà nhà đầu tư nhận được khi nắm giữ một trái phiếu đến ngày đáo hạn hoặc bán ra trước thời điểm đó. Chỉ số này phản ánh mối quan hệ giữa giá mua, lãi coupon định kỳ và giá trị gốc sẽ nhận lại, đóng vai trò như thước đo hiệu quả đầu tư so với các kênh khác. Khi lợi suất tăng, giá thị trường của trái phiếu thường giảm và ngược lại, tạo nên cơ chế cân bằng cung cầu vốn. Ví dụ minh họa: Giả sử bạn mua một trái phiếu có mệnh giá 100 triệu đồng với lãi coupon năm là 6%, nhưng phải trả thêm 5 triệu đồng phí để mua được nó. Trong trường hợp này, lợi suất thực tế của bạn sẽ cao hơn 6% do chi phí mua ban đầu làm tăng tổng vốn bỏ ra, dẫn đến tỷ suất sinh lời trên mỗi đơn vị tiền tệ đầu tư cuối cùng trở nên hấp dẫn hơn so với lãi coupon danh nghĩa ban đầu.",
+   "ms": 6462
+  },
+  {
+   "set": "C",
+   "id": "C22",
+   "question": "Vì sao giá trái phiếu giảm khi lãi suất tăng?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Giá trái phiếu và lãi suất có mối quan hệ nghịch biến do cơ chế định giá dựa trên dòng tiền tương lai. Khi lãi suất thị trường tăng, các khoản trả lãi cố định từ trái phiếu cũ trở nên kém hấp dẫn hơn so với các sản phẩm mới phát hành với lãi suất cao hơn. Để cân bằng lợi nhuận giữa hai loại trái phiếu này, nhà đầu tư buộc phải chấp nhận mua trái phiếu cũ với mức giá thấp hơn để bù đắp phần chênh lệch về thu nhập. Ví dụ, nếu một trái phiếu trả 5% nhưng lãi suất thị trường tăng lên 7%, người mua sẽ chỉ sẵn sàng chi trả khoảng 70% mệnh giá để đạt được tỷ suất sinh lời thực tế tương đương 7%. Hiện tượng này xảy ra vì giá trị hiện tại của các dòng tiền trong tương lai bị giảm đi khi dùng tỷ lệ chiết khấu cao hơn, chứ không phải do công ty phát hành gặp khó khăn hay thay đổi điều khoản hợp đồng.",
+   "ms": 6167
+  },
+  {
+   "set": "C",
+   "id": "C23",
+   "question": "Đòn bẩy tài chính là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Đòn bẩy tài chính là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Đòn bẩy tài chính là kỹ thuật sử dụng vốn vay để tăng cường khả năng sinh lời trên tổng số vốn đầu tư ban đầu của nhà đầu tư. Khi áp dụng đòn bẩy, lợi nhuận từ khoản đầu tư sẽ được khuếch đại theo tỷ lệ nợ, nhưng rủi ro cũng đồng thời gia tăng vì nhà đầu tư phải trả lãi cho khoản vay bất kể kết quả thực tế thế nào. Nếu giá trị tài sản tăng, lợi nhuận ròng sẽ cao hơn so với việc chỉ dùng vốn tự có; ngược lại, nếu giá trị giảm, thua lỗ sẽ lớn hơn và có thể dẫn đến mất toàn bộ vốn gốc hoặc bị gọi nợ. Ví dụ minh họa: Giả sử bạn muốn mua một tài sản trị giá 100 đơn vị tiền tệ bằng cách bỏ ra 50 đơn vị tiền tệ của mình và vay thêm 50 đơn vị từ ngân hàng với lãi suất cố định.",
+   "ms": 8944
+  },
+  {
+   "set": "C",
+   "id": "C24",
+   "question": "Dòng tiền tự do là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Dòng tiền tự do là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Dòng tiền tự do (Free Cash Flow) là số tiền thực tế mà một doanh nghiệp tạo ra sau khi đã trừ đi các khoản chi tiêu bắt buộc để duy trì và mở rộng hoạt động sản xuất kinh doanh. Chỉ số này phản ánh khả năng trả nợ, chi trả cổ tức hoặc tái đầu tư của công ty mà không cần vay thêm vốn mới. Khác với lợi nhuận kế toán có thể bị ảnh hưởng bởi các khoản trích lập dự phòng hay khấu hao tài sản cố định, dòng tiền tự do cho thấy nguồn tiền mặt thực tế còn lại trong tay doanh nghiệp. Ví dụ minh họa: Giả sử một cửa hàng bán lẻ thu về 100 triệu đồng trong tháng, nhưng phải chi 40 triệu để nhập hàng và 20 triệu để sửa chữa máy móc thiết bị cũ. Khi đó, dòng tiền tự do của cửa hàng là 40 triệu đồng (100 - 40 - 20), đây chính là số tiền họ có thể dùng để trả lương nhân viên hoặc tích lũy phát triển.",
+   "ms": 7538
+  },
+  {
+   "set": "C",
+   "id": "C25",
+   "question": "Báo cáo kết quả kinh doanh gồm những phần nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Báo cáo kết quả kinh doanh, hay còn gọi là báo cáo lợi nhuận và tổn thất, là văn bản tài chính cốt lõi phản ánh hiệu suất hoạt động của một thực thể trong một khoảng thời gian nhất định. Báo cáo này thường bao gồm ba thành phần chính: doanh thu, chi phí và lợi nhuận. Doanh thu ghi nhận tổng giá trị hàng hóa hoặc dịch vụ đã bán, chưa trừ đi các khoản giảm trừ như chiết khấu hay hoàn tiền. Tiếp theo là phần chi phí, được chia thành chi phí trực tiếp liên quan đến việc sản xuất hoặc cung cấp sản phẩm, và chi phí quản lý chung bao gồm lương nhân viên văn phòng, tiền thuê nhà và các khoản hao mòn tài sản cố định. Sau khi trừ tổng chi phí khỏi doanh thu, kết quả còn lại chính là lợi nhuận gộp hoặc lợi nhuận ròng tùy vào mức độ chi tiết của báo cáo.",
+   "ms": 8225
+  },
+  {
+   "set": "C",
+   "id": "C26",
+   "question": "Bảng cân đối kế toán là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Bảng cân đối kế toán là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Bảng cân đối kế toán là báo cáo tài chính tổng hợp phản ánh tình hình tài sản, nguồn vốn và kết quả hoạt động của một doanh nghiệp tại một thời điểm cụ thể. Báo cáo này tuân theo nguyên tắc cơ bản: Tài sản bằng Tổng nợ phải trả cộng với Vốn chủ sở hữu. Trong đó, tài sản bao gồm các nguồn lực mà doanh nghiệp kiểm soát để tạo ra lợi ích kinh tế trong tương lai, được chia thành ngắn hạn và dài hạn. Nguồn vốn bao gồm nghĩa vụ cần thanh toán cho bên ngoài và phần vốn do chủ sở hữu đầu tư hoặc tích lũy từ hoạt động sản xuất kinh doanh. Ví dụ minh họa: Giả sử một cửa hàng có 100 triệu đồng tiền mặt (tài sản ngắn hạn) và 50 triệu đồng hàng tồn kho (tài sản ngắn hạn), tổng tài sản là 150 triệu đồng. Nguồn vốn của cửa hàng này bao gồm 40 triệu đồng vay ngân hàng (nợ phải trả ngắn hạn), 20 triệu đồng nợ nhà cung cấp (nợ phải trả ngắn hạn) và 90 triệu đồng vốn chủ sở hữu.",
+   "ms": 8455
+  },
+  {
+   "set": "C",
+   "id": "C27",
+   "question": "Suy thoái kinh tế là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Suy thoái kinh tế là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Suy thoái kinh tế là giai đoạn mà hoạt động sản xuất và tiêu dùng của nền kinh tế giảm sút mạnh mẽ trong một khoảng thời gian nhất định, thường kéo dài hơn sáu tháng. Hiện tượng này được đặc trưng bởi sự sụt giảm liên tục về tổng sản phẩm quốc nội (GDP), tỷ lệ thất nghiệp tăng cao và thu nhập hộ gia đình bị cắt giảm. Khi người dân mất lòng tin vào tương lai tài chính, họ sẽ hạn chế chi tiêu cho các nhu cầu thiết yếu lẫn xa xỉ, dẫn đến vòng luẩn quẩn khiến doanh nghiệp bán ít hàng hóa hơn, buộc phải cắt giảm nhân sự và đầu tư. Ví dụ minh họa: Giả sử một quốc gia có GDP giảm 2% trong hai quý liên tiếp, đồng thời tỷ lệ thất nghiệp tăng từ 5% lên 8%, điều này báo hiệu nền kinh tế đang rơi vào trạng thái suy thoái. Trong bối cảnh đó, các chính sách tài khóa và tiền tệ thường được xem xét để kích cầu, nhằm phục hồi lại đà tăng trưởng và ổn định thị trường lao động.",
+   "ms": 6798
+  },
+  {
+   "set": "C",
+   "id": "C28",
+   "question": "GDP là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Tổng sản phẩm quốc nội (GDP) là thước đo tổng giá trị thị trường của tất cả hàng hóa và dịch vụ cuối cùng được sản xuất ra trong một nền kinh tế trong một khoảng thời gian nhất định, thường là một quý hoặc một năm. Chỉ số này phản ánh quy mô và tốc độ tăng trưởng của hoạt động kinh tế chung, giúp đánh giá sức khỏe vĩ mô mà không chỉ tập trung vào lợi nhuận riêng lẻ của doanh nghiệp. Khi GDP tăng, nó thường cho thấy nhu cầu tiêu dùng và đầu tư đang mạnh mẽ; ngược lại, sự suy giảm có thể báo hiệu dấu hiệu trì trệ hoặc suy thoái. Ví dụ minh họa: Giả sử một quốc gia sản xuất ra 100 chiếc áo với giá mỗi chiếc 50 nghìn đồng và cung cấp dịch vụ vận chuyển hàng hóa trị giá 200 triệu đồng trong một quý, thì tổng GDP của quốc gia đó tại thời điểm này sẽ là 2.500 triệu đồng (tổng giá trị của cả hai thành phần).",
+   "ms": 7593
+  },
+  {
+   "set": "C",
+   "id": "C29",
+   "question": "Lãi đơn khác lãi kép thế nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Lãi đơn khác lãi kép thế nào?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Lãi đơn và lãi kép là hai phương pháp tính lợi nhuận với cơ chế hoàn toàn khác biệt. Lãi đơn chỉ tính toán phần lợi nhuận dựa trên số vốn ban đầu, nghĩa là mỗi kỳ bạn nhận được một khoản cố định không thay đổi dù thời gian trôi qua bao lâu. Ngược lại, lãi kép hoạt động theo nguyên tắc \"lợi tức của lợi tức\", khi đó các khoản lãi tích lũy từ những kỳ trước sẽ được cộng vào vốn gốc để sinh ra thêm lãi trong kỳ tiếp theo, tạo nên hiệu ứng tăng trưởng theo cấp số nhân. Ví dụ minh họa: Giả sử bạn đầu tư 10 triệu đồng với lãi suất 10% mỗi năm. Sau một năm, cả hai phương pháp đều mang lại 1 triệu đồng lãi, tổng cộng 11 triệu. Tuy nhiên, vào năm thứ hai, lãi đơn vẫn chỉ trả thêm 1 triệu nữa (tổng 12 triệu), trong khi lãi kép sẽ tính lãi trên số vốn mới là 11 triệu, tạo ra 1,1 triệu lãi và tổng đạt 12,1 triệu.",
+   "ms": 7584
+  },
+  {
+   "set": "C",
+   "id": "C30",
+   "question": "Bình quân giá (DCA) là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Bình quân giá (DCA) là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Bình quân giá, hay còn gọi là đầu tư trung bình chi phí, là chiến lược mua đều đặn một tài sản định kỳ với số tiền cố định bất kể biến động giá thị trường. Khi giá thấp, nhà đầu tư mua được nhiều đơn vị hơn; khi giá cao, họ mua ít đơn vị hơn. Qua thời gian dài, điều này giúp làm giảm giá trung bình trên mỗi đơn vị sở hữu và hạn chế tác động tâm lý từ việc mua đỉnh hay bán đáy. Ví dụ minh họa: Nếu bạn dành 10 triệu đồng mỗi tháng để mua một loại tài sản giả định, vào tháng đầu tiên khi giá là 500.000 đồng/thẻ, bạn sẽ sở hữu 20 thẻ. Đến tháng thứ hai, nếu giá tăng lên 1.000.000 đồng/thẻ, số lượng thẻ bạn mua được sẽ giảm xuống còn 10 thẻ. Tổng cộng sau hai tháng với chi phí 20 triệu đồng, bạn sẽ có 30 thẻ, tương đương giá bình quân là khoảng 666.667 đồng/thẻ, thấp hơn mức giá trung gian của hai lần giao dịch.",
+   "ms": 8058
+  },
+  {
+   "set": "C",
+   "id": "C31",
+   "question": "Phân tích cơ bản khác phân tích kỹ thuật thế nào?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": null,
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Phân tích cơ bản và phân tích kỹ thuật là hai phương pháp tiếp cận khác biệt để đánh giá tài sản. Phân tích cơ bản tập trung vào việc nghiên cứu sức khỏe nội tại của doanh nghiệp hoặc nền kinh tế thông qua các báo cáo tài chính, lợi nhuận, dòng tiền và triển vọng ngành nhằm xác định giá trị thực. Ngược lại, phân tích kỹ thuật dựa trên biểu đồ biến động giá lịch sử, khối lượng giao dịch và các chỉ số thống kê để dự đoán xu hướng tương lai dựa trên nguyên lý \"giá bao gồm mọi thứ\". Ví dụ minh họa: Khi xem xét một doanh nghiệp sản xuất điện tử, nhà đầu tư dùng phân tích cơ bản sẽ đọc báo cáo lợi nhuận hàng quý để thấy doanh thu tăng 10% nhờ nhu cầu chip cao.",
+   "ms": 7396
+  },
+  {
+   "set": "C",
+   "id": "C32",
+   "question": "Quy tắc 72 trong tài chính là gì?",
+   "plan": [
+    "general_question"
+   ],
+   "standalone": "Quy tắc 72 trong tài chính là gì?",
+   "gate": "ok",
+   "route": "writer",
+   "engine": "writer:qwen/qwen3.5-9b@writer-v1",
+   "answer": "Quy tắc 72 là một công cụ tính toán nhanh giúp nhà đầu tư ước lượng thời gian cần thiết để số vốn tăng gấp đôi nhờ lãi suất kép. Theo quy tắc này, bạn chỉ cần chia con số 72 cho tỷ lệ phần trăm của lãi suất hàng năm để ra được số năm cần thiết. Ví dụ minh họa: Nếu một khoản tiền gửi tiết kiệm mang lại lợi nhuận ổn định là 6% mỗi năm, thời gian để vốn tăng gấp đôi sẽ là 72 chia cho 6, tức là 12 năm. Ngược lại, nếu muốn biết lãi suất cần thiết để đạt được mục tiêu trong một khoảng thời gian cụ thể, bạn có thể chia 72 cho số năm đó. Phương pháp này mang tính chất ước lượng gần đúng và hoạt động tốt nhất với các mức lãi suất từ 6% đến 10%, nhưng vẫn hữu ích để so sánh nhanh các phương án đầu tư khác nhau mà không cần dùng máy tính phức tạp hay tra bảng tài chính chi tiết.",
+   "ms": 6670
+  }
+ ]
+}
