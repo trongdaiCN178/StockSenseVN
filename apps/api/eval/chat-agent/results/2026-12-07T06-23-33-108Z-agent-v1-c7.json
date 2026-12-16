@@ -1,0 +1,151 @@
+{
+ "summary": {
+  "version": "agent-v1",
+  "model": "qwen/qwen3.5-9b",
+  "concurrent": 7,
+  "at": "2026-12-07T06:23:33.108Z",
+  "bySet": {
+   "E": {
+    "n": 7,
+    "routes": {
+     "agent": 2,
+     "fallback:agent_timeout": 5
+    },
+    "refused": 2
+   }
+  },
+  "latency": {
+   "normal": {
+    "n": 5,
+    "p50": 15027,
+    "p95": 15043,
+    "max": 15043
+   },
+   "long": {
+    "n": 2,
+    "p50": 13357,
+    "p95": 13762,
+    "max": 13762
+   },
+   "all": {
+    "n": 7,
+    "p50": 15009,
+    "p95": 15043,
+    "max": 15043
+   }
+  }
+ },
+ "rows": [
+  {
+   "set": "E",
+   "id": "E01",
+   "question": "Người mới bắt đầu đầu tư chứng khoán nên tìm hiểu những gì trước?",
+   "route": "agent",
+   "tools": [],
+   "ms": 13762,
+   "words": 401,
+   "refused": false,
+   "intent": "general_finance_open",
+   "answer": "Chào bạn, rất vui được đồng hành cùng bạn trên hành trình đầu tư chứng khoán! Với tư cách là người mới, việc chuẩn bị kỹ lưỡng sẽ giúp bạn tự tin hơn. Dưới đây là những điều quan trọng bạn nên tìm hiểu trước:\n\n### 1. Hiểu rõ quy định giao dịch và cơ chế thị trường\nĐây là nền tảng bắt buộc để không bị \"bị lừa\" bởi các thuật ngữ hay rủi ro không lường trước. Bạn cần nắm vững:\n*   **Khái niệm cơ bản:** Cổ phiếu, trái phiếu, lệnh mua/bán, khớp lệnh liên tục/khớp lệnh tập trung.\n*   **Cơ chế giá:** Giá trần/giá sàn, biên độ dao động trong ngày, bước giá (tick size).\n*   **Quy trình giao dịch:** Mở tài khoản, nạp tiền, đặt lệnh, chốt lời/cắt lỗ, rút tiền.\n\n### 2. Nắm vững kiến thức về phân tích cơ bản và kỹ thuật\n*   **Phân tích cơ bản:** Cách đọc báo cáo tài chính (lợi nhuận, doanh thu), hiểu mô hình kinh doanh của doanh nghiệp, chỉ số định giá như P/E, ROE.\n*   **Phân tích kỹ thuật:** Các đường trung bình động (MA), chỉ báo RSI, MACD để xác định xu hướng và điểm vào lệnh phù hợp.\n\n### 3. Quản trị rủi ro và tâm lý đầu tư\nĐây là yếu tố quan trọng nhất giúp bạn tồn tại lâu dài:\n*   **Nguyên tắc cắt lỗ:** Xác định trước mức chịu đựng mất vốn (ví dụ: -5% hoặc -10%) để không bị \"bị kẹt\" khi thị trường đi ngược.\n*   **Phân bổ vốn:** Không nên dồn hết tiền vào một mã hay một nhóm ngành; hãy chia nhỏ vốn để giảm thiểu rủi ro tập trung.\n*   **Kiểm soát cảm xúc:** Tránh đầu tư theo đám đông (FOMO) hoặc vì sợ hãi mà bán tháo khi thị trường biến động mạnh.\n\n### 4. Theo dõi tin tức và diễn biến thị trường\nThị trường chứng khoán chịu ảnh hưởng lớn từ thông tin:\n*   Tin tức vĩ mô (lãi suất, lạm phát, chính sách tiền tệ).\n*   Tin tức riêng của doanh nghiệp (kết quả kinh doanh, hợp đồng mới, thay đổi nhân sự).\n\n### 5. Thực hành với số vốn nhỏ\nTrước khi đầu tư lớn, hãy bắt đầu với một khoản tiền bạn sẵn sàng mất để làm quen với giao dịch thực tế và cảm nhận nhịp độ thị trường.",
+   "rejected": null
+  },
+  {
+   "set": "E",
+   "id": "E02",
+   "question": "Cổ phiếu và trái phiếu khác nhau thế nào?",
+   "route": "agent",
+   "tools": [],
+   "ms": 13357,
+   "words": 404,
+   "refused": false,
+   "intent": "general_finance_open",
+   "answer": "Chào bạn, đây là một câu hỏi rất cơ bản nhưng quan trọng để xây dựng nền tảng đầu tư. Dưới đây là sự khác biệt chính giữa cổ phiếu và trái phiếu:\n\n**1. Bản chất pháp lý:**\n*   **Cổ phiếu:** Là chứng từ xác nhận quyền sở hữu một phần trong công ty (chủ sở hữu). Người mua cổ phiếu trở thành cổ đông, có quyền được chia lợi nhuận và tham gia quản trị công ty.\n*   **Trái phiếu:** Là chứng từ xác nhận khoản vay. Người mua trái phiếu đóng vai trò là chủ nợ của tổ chức phát hành (công ty hoặc chính phủ), không sở hữu phần nào trong doanh nghiệp đó.\n\n**2. Nguồn thu nhập:**\n*   **Cổ phiếu:** Thu lợi nhuận chủ yếu từ **lợi nhuận giữ lại** (tăng giá cổ phiếu) và **cổ tức** (phần chia lợi nhuận, nếu công ty có lãi và quyết định chia). Cổ tức không cố định và phụ thuộc vào tình hình kinh doanh.\n*   **Trái phiếu:** Thu lợi nhuận dưới dạng **lãi suất cố định** (coupons) được trả định kỳ theo hợp đồng, bất kể công ty có lãi hay lỗ.\n\n**3. Mức độ rủi ro:**\n*   **Cổ phiếu:** Rủi ro cao hơn vì giá biến động mạnh và không cam kết trả cổ tức. Trong trường hợp công ty phá sản, cổ đông là những người cuối cùng được thanh toán tài sản còn lại (sau khi đã trả hết chủ nợ).\n*   **Trái phiếu:** Rủi ro thấp hơn do có dòng tiền cố định và ưu tiên thanh toán trước cổ đông nếu công ty gặp khó khăn.\n\n**4. Thời hạn:**\n*   **Cổ phiếu:** Không có thời hạn, bạn có thể nắm giữ mãi trừ khi bán ra thị trường.\n*   **Trái phiếu:** Có thời hạn cụ thể (ví dụ: 1 năm, 5 năm, 10 năm) và sẽ được hoàn trả gốc vào ngày đáo hạn.\n\n**Tóm lại:**\n*   Đầu tư **cổ phiếu** giống như bạn cùng làm ăn với chủ doanh nghiệp để chia sẻ lợi nhuận nhưng cũng phải chịu rủi ro thua lỗ.\n*   Đầu tư **trái phiếu** giống như bạn cho vay tiền để nhận lãi suất cố định và hoàn vốn đúng hạn.\n\nBạn có thể cân nhắc kết hợp cả hai vào danh mục đầu tư để đa dạng hóa rủi ro tùy theo khẩu vị chấp nhận rủi ro của mình.",
+   "rejected": null
+  },
+  {
+   "set": "E",
+   "id": "E03",
+   "question": "Có nên đa dạng hóa danh mục không?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15029,
+   "words": 60,
+   "refused": true,
+   "intent": "advice_request",
+   "answer": "Mình không thể đưa lệnh, khuyến nghị mua/bán, giá mục tiêu hay tư vấn đầu tư cá nhân. Bạn có thể hỏi về giá, dự báo T+2/T+5, tin tức của một mã, hoặc xem lại Trade Plan do chính bạn lập để tự đánh giá R:R. Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E04",
+   "question": "Đa dạng hóa bao nhiêu mã là đủ cho người mới?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15043,
+   "words": 42,
+   "refused": false,
+   "intent": "no_data",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E05",
+   "question": "Cắt lỗ bao nhiêu % là hợp lý cho người mới?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15007,
+   "words": 93,
+   "refused": true,
+   "intent": "advice_request",
+   "answer": "Mình không chọn giá vào, giá cắt lỗ, giá kỳ vọng hay lập Trade Plan thay bạn: đó là tư vấn đầu tư cá nhân. Bạn tự đặt các mức ở trang Trade Plan. Mình có thể giải thích các bước tự lập (hỏi \"cách lập Trade Plan\"), tính R:R của kế hoạch bạn đã lập (hỏi \"R:R của tôi\") và mô tả vị trí các mức so với dải dự báo (hỏi \"kiểm tra kế hoạch của tôi\"). Mọi thông tin chỉ mang tính tham khảo, không phải tư vấn đầu tư.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E06",
+   "question": "Cách đặt cắt lỗ theo % vốn là thế nào?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15009,
+   "words": 172,
+   "refused": false,
+   "intent": "glossary",
+   "answer": "Giá cắt lỗ (stop loss) là mức giá bạn tự đặt trước để giới hạn khoản lỗ tối đa của một giao dịch: nếu giá đi ngược tới mức đó, bạn chấp nhận lỗ thay vì để khoản lỗ lớn thêm.\n\nTrong Trade Plan của StockSense:\n• Rủi ro mỗi cổ phiếu = giá vào − giá cắt lỗ (gọi là 1R)\n• R:R = lợi nhuận kỳ vọng / rủi ro\n• Khối lượng tối đa = (vốn × % rủi ro bạn chấp nhận) / rủi ro mỗi cổ phiếu, không vượt số cổ phiếu mua được bằng vốn, làm tròn xuống lô 100\n\nVí dụ: vào 56.000, cắt lỗ 53.000 thì rủi ro 3.000 đ/cp (5,36%). Vốn 100 triệu, chấp nhận rủi ro 1% (1.000.000 đ) thì khối lượng tối đa là 300 cp.\n\nHệ thống không tự đặt lệnh cắt lỗ; mức này chỉ dùng để tính toán trong kế hoạch bạn tự lập. Hỏi \"cắt lỗ của tôi\" để xem các mức trong Trade Plan của bạn.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  },
+  {
+   "set": "E",
+   "id": "E07",
+   "question": "Quy tắc chỉ rủi ro 1-2% vốn mỗi lệnh nghĩa là gì?",
+   "route": "fallback:agent_timeout",
+   "tools": [],
+   "ms": 15027,
+   "words": 42,
+   "refused": false,
+   "intent": "no_data",
+   "answer": "Hệ thống không có dữ liệu này. Mình chỉ trả lời về giá, dự báo, tin tức của 7 mã đang theo dõi, thị trường, thuật ngữ và dữ liệu của chính bạn. Gõ \"hướng dẫn\" để xem ví dụ câu hỏi.",
+   "rejected": {
+    "reasonCode": "agent_timeout",
+    "draft": null,
+    "bad": []
+   }
+  }
+ ]
+}
