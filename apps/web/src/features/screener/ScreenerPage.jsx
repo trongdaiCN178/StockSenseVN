@@ -16,7 +16,8 @@ const PRESETS = [
   ['Giảm mạnh phiên gần nhất', { maxChange: '-2', sort: 'changePercent', direction: 'asc' }],
   ['HOSE giá dưới 30.000', { exchange: 'HOSE', maxPrice: '30000', sort: 'price', direction: 'asc' }],
 ];
-const SORT_LABELS = { turnover: 'Thanh khoản', changePercent: '% thay đổi', price: 'Giá', symbol: 'Mã' };
+const netBillions = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+const SORT_LABELS = { turnover: 'Thanh khoản', changePercent: '% thay đổi', price: 'Giá', symbol: 'Mã', rs20: 'RS 20 phiên', foreignNet20: 'KN ròng 20 phiên' };
 const formatChange = (value) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(2).replace('.', ',')}%`;
 const changeClass = (value) => (value > 0 ? 'c-up' : value < 0 ? 'c-down' : 'c-hold');
 
@@ -89,7 +90,7 @@ export function ScreenerPage() {
     <section className="card">
       <div className="card-h"><h2>Bộ lọc có sẵn</h2>
         {canSave && <div className="actions" style={{ alignItems: 'center' }}><span className="small muted">Bộ lọc đã lưu:</span>
-          {saved.map((item) => <span key={item.id} className="chip acc" style={{ gap: 6 }}><button type="button" className="chip-link" onClick={() => apply(item.filters)}>{item.name}</button><button type="button" className="chip-link" aria-label={`Xóa bộ lọc ${item.name}`} disabled={busy} onClick={() => deleteFilter(item.id)}>×</button></span>)}
+          {saved.map((item) => <span key={item.id} className="chip acc" style={{ gap: 6 }}><button type="button" className="chip-link" onClick={() => apply(item.filters)}>{item.name}</button><button type="button" className="chip-link" aria-label={`Xóa bộ lọc ${item.name}`} disabled={busy} onClick={() => { if (window.confirm(`Xóa bộ lọc đã lưu "${item.name}"?`)) deleteFilter(item.id); }}>×</button></span>)}
           {!saved.length && <span className="small muted">chưa có</span>}<span className="tag num">{saved.length}/20</span></div>}
       </div>
       <div className="seg">{PRESETS.map(([label, preset_], index) => <button key={label} type="button" className={preset === index ? 'on' : ''} onClick={() => apply(preset_, index)}>{label}</button>)}</div>
@@ -109,7 +110,7 @@ export function ScreenerPage() {
         <div className="actions" style={{ marginTop: 12 }}>
           <button className="btn pri" type="submit" disabled={busy}>{busy ? 'Đang lọc…' : 'Lọc'}</button>
           <button className="btn" type="button" disabled={busy} onClick={() => apply({})}>Xóa điều kiện</button>
-          {!canSave && <span className="small muted">Lưu bộ lọc dành cho Trader, Analyst.</span>}
+          {!canSave && <span className="small muted">Vai trò của bạn không lưu được bộ lọc.</span>}
         </div>
       </form>
       {canSave && <form className="actions" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed var(--line)', alignItems: 'end' }} onSubmit={saveFilter}>
@@ -123,20 +124,24 @@ export function ScreenerPage() {
         <th className="r"><button type="button" className="sort-button" onClick={() => sortBy('price')}>Giá{sortMark('price')}</button></th>
         <th className="r"><button type="button" className="sort-button" onClick={() => sortBy('changePercent')}>%{sortMark('changePercent')}</button></th>
         <th className="r hide-sm"><button type="button" className="sort-button" onClick={() => sortBy('turnover')}>GTGD TB20 (tỷ){sortMark('turnover')}</button></th>
+        <th className="r hide-sm" title="Xếp hạng 1–99 mức tăng/giảm 20 phiên so với chỉ số VN30 trong các mã StockSense theo dõi; 99 = mạnh nhất"><button type="button" className="sort-button" onClick={() => sortBy('rs20')}>RS 20{sortMark('rs20')}</button></th>
+        <th className="r hide-sm" title="Giá trị khối ngoại mua trừ bán 20 phiên gần nhất, tỷ đồng (nguồn Finhay)"><button type="button" className="sort-button" onClick={() => sortBy('foreignNet20')}>KN ròng 20p (tỷ){sortMark('foreignNet20')}</button></th>
         <th className="hide-sm">Dữ liệu</th><th /></tr></thead>
         <tbody>{items.map((item) => <tr key={item.symbol}>
-          <td className="sym" style={{ cursor: 'pointer' }} onClick={() => openSymbol(item.symbol, item.analysisEnabled)}>{item.symbol}<small>{item.exchange}{item.indices?.length ? ` · ${item.indices[0]}` : ''}</small>{item.analysisEnabled === false && <span className="chip no-analysis" title={NOT_ANALYSED}>Chỉ giá</span>}</td>
+          <td className="sym" style={{ cursor: 'pointer' }} onClick={() => openSymbol(item.symbol, item.analysisEnabled)}><button type="button" className="chip-link">{item.symbol}<small>{item.exchange}{item.indices?.length ? ` · ${item.indices[0]}` : ''}</small></button>{item.analysisEnabled === false && <span className="chip no-analysis" title={NOT_ANALYSED}>Chỉ giá</span>}</td>
           <td className="hide-sm muted">{item.industry ?? '—'}</td>
           <td className="r num">{money.format(item.closePrice)}</td>
           <td className={`r num ${changeClass(item.changePercent)}`}>{formatChange(item.changePercent)}</td>
           <td className="r num hide-sm">{number.format(item.averageTurnover20d / 1e9)}</td>
+          <td className="r num hide-sm">{item.rs20 ?? '—'}</td>
+          <td className={`r num hide-sm ${item.foreignNet20 > 0 ? 'c-up' : item.foreignNet20 < 0 ? 'c-down' : ''}`}>{item.foreignNet20 == null ? '—' : netBillions.format(item.foreignNet20 / 1e9)}</td>
           <td className="hide-sm">{item.priceDataStatus === 'live' ? <span className="chip up">SSI {item.priceDate ? new Date(`${item.priceDate}T00:00:00`).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : ''}</span> : <span className="chip hold">Minh họa</span>}</td>
           <td><div className="actions">
             {canWatch && <button className="btn sm" type="button" disabled={watchlist.has(item.symbol)} onClick={() => addToWatchlist(item.symbol)}>{watchlist.has(item.symbol) ? <><Icon name="star" filled /> Đang theo dõi</> : <><Icon name="plus" /> Watchlist</>}</button>}
             {canPlan && <button className="btn sm" type="button" onClick={() => navigate(`/plans?symbol=${encodeURIComponent(item.symbol)}`)}>Lập kế hoạch</button>}
           </div></td></tr>)}
-        {!items.length && !loading && <tr><td colSpan="7" className="muted">Không có mã khớp bộ lọc.</td></tr>}</tbody></table></div>
+        {!items.length && !loading && <tr><td colSpan="9" className="muted">Không có mã khớp bộ lọc.</td></tr>}</tbody></table></div>
     </section>
-    <Disclaimer>Danh sách sàng lọc theo tiêu chí bạn chọn, không phải xếp hạng nên mua và không phải khuyến nghị đầu tư. Điều kiện theo nhãn và xác suất dự báo sẽ có khi mô hình AI sẵn sàng.</Disclaimer>
+    <Disclaimer>Danh sách sàng lọc theo tiêu chí bạn chọn, không phải xếp hạng nên mua và không phải khuyến nghị đầu tư. RS 20 là xếp hạng 1–99 mức tăng/giảm 20 phiên so với chỉ số VN30 trong các mã StockSense theo dõi. KN ròng 20p là giá trị khối ngoại mua trừ bán 20 phiên gần nhất (nguồn Finhay). Điều kiện theo nhãn và xác suất dự báo sẽ có khi mô hình AI sẵn sàng.</Disclaimer>
   </main>;
 }
